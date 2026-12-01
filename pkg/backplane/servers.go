@@ -3,11 +3,14 @@ package backplane
 import (
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/filters"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	hv1 "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/keepalive"
@@ -118,7 +121,30 @@ func (c *core) publicHandler(p *publicPort) http.Handler {
 		}
 	}
 
-	return otelhttp.NewHandler(recovery.HTTP(c.log, recovery.HTTPPublic, h), "public"+p.addr)
+	safe := recovery.HTTP(c.log, recovery.HTTPPublic, h)
+
+	return otelhttp.NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		safe.ServeHTTP(w, r)
+
+		// ServeMux and nested handlers can set Pattern. Only SDK declarations
+		// may reach the server span name, route attribute and metrics.
+		pattern := r.Pattern
+		r.Pattern = ""
+
+		if pattern == "" {
+			return
+		}
+
+		prefix := pattern
+		if !strings.HasSuffix(prefix, "/") {
+			prefix += "/"
+		}
+
+		if _, registered := p.prefixes[prefix]; registered {
+			r.Pattern = prefix
+			trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("http.route", prefix))
+		}
+	}), "public"+p.addr)
 }
 
 // listenOptions are the TLS of an mTLS port.

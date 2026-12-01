@@ -55,6 +55,12 @@ and their older names (`http.client_ip`, `net.sock.peer.*`, `net.peer.*`) from
 every exported span and log record, whichever instrumentation set them. It
 is not configurable: an IP address is personal data.
 
+The SDK also drops raw URL attributes (`url.path`, `url.query`, `url.full`,
+`url.original`, `url.fragment`, `http.target`, `http.url`) from exported spans
+and logs. Public HTTP spans use only registered route prefixes in `http.route`
+and in the route part of the span name. Unmatched requests have no route
+attribute. HTTP panic recovery logs the method, not the request path.
+
 Every call a service makes is a client span that carries its trace on:
 gRPC through `meshdial` (`DialService`, `DialPlatform`)
 in the call's metadata, outbound HTTP through `netguard.Client` (and the

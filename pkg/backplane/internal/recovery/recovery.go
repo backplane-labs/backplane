@@ -129,7 +129,7 @@ func HTTP(log *xlog.Logger, where string, next http.Handler) http.Handler {
 				panic(v)
 			}
 
-			report(ctx, log, where, r.Method+" "+r.URL.Path, v)
+			report(ctx, log, where, r.Method, v)
 			// A hijacked or already answered response ignores this.
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		}()

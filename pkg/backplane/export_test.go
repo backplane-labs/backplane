@@ -2,9 +2,12 @@ package backplane
 
 import (
 	"io"
+	"net/http"
 	"os"
 
 	backplanev1 "github.com/backplane-labs/backplane/backplanepb/v1"
+	"github.com/backplane-labs/backplane/pkg/backplane/internal/routes"
+	"github.com/backplane-labs/backplane/pkg/backplane/internal/testlog"
 )
 
 // WithSignals replaces SIGINT/SIGTERM with ch.
@@ -33,6 +36,15 @@ func Listeners[St any](s *Service[St]) map[string]uint16 { return s.listeners() 
 
 // TransportStatuses is what the instance state reports for the transports.
 func TransportStatuses[St any](s *Service[St]) []*backplanev1.TransportStatus { return s.transports() }
+
+// PublicHTTPForBenchmark assembles the public HTTP handler without a listener.
+func PublicHTTPForBenchmark(prefix string, h http.Handler) http.Handler {
+	p := &publicPort{prefixes: make(map[string]*routes.Hosts)}
+	p.handle("", prefix, h)
+	c := &core{log: testlog.Discard()}
+
+	return c.publicHandler(p)
+}
 
 // ProbeKind is probeKind.
 func ProbeKind(args []string) (string, bool, error) { return probeKind(args) }

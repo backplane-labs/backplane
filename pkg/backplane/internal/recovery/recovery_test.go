@@ -108,10 +108,16 @@ func TestHTTPRecovers(t *testing.T) {
 	}))
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", http.NoBody))
+	const marker = "synthetic-request-marker"
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/files/"+marker, http.NoBody))
 
-	if rec.Code != http.StatusInternalServerError || !strings.Contains(out.String(), "GET /x") {
-		t.Fatalf("code %d, log %s", rec.Code, out)
+	logged := out.String()
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(logged, `"target":"GET"`) {
+		t.Errorf("HTTP recovery: status %d, expected method in log", rec.Code)
+	}
+
+	if strings.Contains(logged, marker) {
+		t.Error("HTTP recovery logged request data")
 	}
 }
 
