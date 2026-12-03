@@ -15,6 +15,7 @@ import (
 
 	"github.com/gopherex/xlog"
 
+	"github.com/backplane-labs/backplane/pkg/backplane/build"
 	"github.com/backplane-labs/backplane/pkg/backplane/config"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/configrt"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/gate"
@@ -48,6 +49,7 @@ const (
 // the node tree and the declarations.
 type core struct {
 	id       Identity
+	build    build.Info
 	cfg      config.Backplane
 	log      *xlog.Logger
 	conf     configrt.State
@@ -78,16 +80,16 @@ type core struct {
 }
 
 // newCore builds the SDK's leading nodes; the author's tree hangs under app.
-func newCore(ctx context.Context, o options, conf configrt.State, cfg config.Backplane) *core {
+func newCore(ctx context.Context, o options, conf configrt.State, cfg config.Backplane, info build.Info) *core {
 	id := o.id.resolve(ctx, cfg)
-	log := id.logger(o.log, cfg)
+	log := id.logger(o.log, cfg, info.Commit)
 	conf.SetLog(log)
 	id.warnUnreachable(log, cfg)
 	m := manifest.New(id.Service, id.Version)
 	m.Config(conf.Schema(), conf.LivePaths())
 
 	c := &core{
-		id: id, cfg: cfg, log: log, conf: conf, opts: o,
+		id: id, build: info, cfg: cfg, log: log, conf: conf, opts: o,
 		manifest: m,
 		health:   health.New(log, cfg.Health.Interval, cfg.Health.Timeout),
 		guard:    guard.New(cfg.InternalSecret.Reveal(), cfg.InternalSecretPrevious.Reveal()),
@@ -115,7 +117,7 @@ func newCore(ctx context.Context, o options, conf configrt.State, cfg config.Bac
 	cn.OnStop(func(context.Context) error { return conf.Close() })
 
 	c.telemetry = telemetry.New(telemetry.Identity{
-		Service: id.Service, Version: id.Version, Instance: id.Instance, Environment: id.Environment,
+		Service: id.Service, Version: id.Version, Instance: id.Instance, Environment: id.Environment, Commit: info.Commit,
 	}, cfg.Telemetry, log)
 	tn := c.svc.Child("telemetry", node.System, false)
 	tn.OnStart(c.telemetry.Start)

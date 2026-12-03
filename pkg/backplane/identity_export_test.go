@@ -10,7 +10,7 @@ import (
 
 // NewLogger is the service logger built for id.
 func NewLogger(id Identity, given *xlog.Logger, cfg config.Backplane) *xlog.Logger {
-	return id.logger(given, cfg)
+	return id.logger(given, cfg, "")
 }
 
 // WarnUnreachable reports a loopback advertise address.

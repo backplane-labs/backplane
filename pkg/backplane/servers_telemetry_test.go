@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/backplane-labs/backplane/pkg/backplane"
+	"github.com/backplane-labs/backplane/pkg/backplane/build"
 )
 
 func BenchmarkPublicHTTP(b *testing.B) {
@@ -36,6 +37,11 @@ func BenchmarkPublicHTTP(b *testing.B) {
 
 func TestPublicHTTPExportsOnlyRegisteredRoute(t *testing.T) {
 	const marker = "synthetic-request-marker"
+	const commit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+	previousCommit, previousVersion := build.Commit, build.Version
+	build.Commit, build.Version = commit, ""
+	t.Cleanup(func() { build.Commit, build.Version = previousCommit, previousVersion })
 
 	var mu sync.Mutex
 	var spans []*tracepb.Span
@@ -59,6 +65,21 @@ func TestPublicHTTPExportsOnlyRegisteredRoute(t *testing.T) {
 
 		mu.Lock()
 		for _, rs := range batch.GetResourceSpans() {
+			var revision string
+
+			for _, attr := range rs.GetResource().GetAttributes() {
+				switch attr.GetKey() {
+				case "service.version":
+					t.Error("unversioned build exported service.version")
+				case "vcs.ref.head.revision":
+					revision = attr.GetValue().GetStringValue()
+				}
+			}
+
+			if revision != commit {
+				t.Errorf("OTLP commit = %q, want %q", revision, commit)
+			}
+
 			for _, ss := range rs.GetScopeSpans() {
 				spans = append(spans, ss.GetSpans()...)
 			}

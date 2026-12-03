@@ -3,12 +3,16 @@ package backplane_test
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/gopherex/xlog"
+
 	backplanev1 "github.com/backplane-labs/backplane/backplanepb/v1"
 	"github.com/backplane-labs/backplane/pkg/backplane"
+	"github.com/backplane-labs/backplane/pkg/backplane/build"
 )
 
 func TestManifestMode(t *testing.T) {
@@ -66,6 +70,79 @@ func TestManifestCommand(t *testing.T) {
 
 	if m.GetService() != "svc-manifest" || m.GetConfig() == nil {
 		t.Fatalf("manifest = %v", &m)
+	}
+}
+
+func TestUnversionedBuildKeepsCommitSeparate(t *testing.T) {
+	t.Setenv("BACKPLANE_CONSUL_ADDR", "")
+	t.Setenv("BACKPLANE_MESH_PLATFORM", "plain")
+
+	previousCommit, previousVersion := build.Commit, build.Version
+	t.Cleanup(func() { build.Commit, build.Version = previousCommit, previousVersion })
+
+	keys := make(map[string]string)
+
+	for _, tc := range []struct {
+		name, commit, version string
+	}{
+		{"first preview", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""},
+		{"same preview", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""},
+		{"another preview", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ""},
+		{"candidate", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "2026.12.3-rc.1"},
+		{"explicit zero", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "0.0.0"},
+	} {
+		build.Commit, build.Version = tc.commit, tc.version
+
+		var logs, stdout bytes.Buffer
+
+		svc, err := backplane.Open(t.Context(), func(root backplane.Root[testConfig]) (*testState, error) {
+			root.Log().Info("build identity")
+			return &testState{}, nil
+		}, baseOptions("version-test", backplane.Process([]string{"test", backplane.ManifestCommand}, &stdout),
+			backplane.Logger(xlog.NewJSON(xlog.WithWriter(&logs))))...)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		if got := svc.Identity().Version; got != tc.version {
+			t.Errorf("%s: identity version = %q, want %q", tc.name, got, tc.version)
+		}
+
+		if err := svc.Run(t.Context()); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		if !strings.Contains(logs.String(), `"commit":"`+tc.commit+`"`) {
+			t.Errorf("%s: log lacks the commit", tc.name)
+		}
+
+		if tc.version == "" && strings.Contains(logs.String(), `"version":`) {
+			t.Errorf("%s: log contains an invented version", tc.name)
+		}
+
+		var m backplanev1.Manifest
+		if err := protojson.Unmarshal(stdout.Bytes(), &m); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+
+		key := m.GetVersion()
+		if tc.version != "" {
+			if key != tc.version || !strings.Contains(logs.String(), `"version":"`+tc.version+`"`) {
+				t.Errorf("%s: explicit version %q not preserved: manifest %q", tc.name, tc.version, key)
+			}
+
+			continue
+		}
+
+		if !strings.HasPrefix(key, "0.0.0+dev.") {
+			t.Errorf("%s: preview manifest key = %q", tc.name, key)
+		}
+
+		keys[tc.name] = key
+	}
+
+	if keys["first preview"] != keys["same preview"] || keys["first preview"] == keys["another preview"] {
+		t.Errorf("preview manifest keys must be stable and include the commit: %v", keys)
 	}
 }
 

@@ -39,7 +39,6 @@ func (id Identity) resolve(ctx context.Context, cfg config.Backplane) Identity {
 		id.Advertise = hostAddress(ctx)
 	}
 
-	id.Version = first(id.Version, "0.0.0")
 	id.Environment = cfg.Environment
 
 	return id
@@ -52,7 +51,7 @@ func (id Identity) resolve(ctx context.Context, cfg config.Backplane) Identity {
 // keeps the previous level and is reported. A given logger (the Logger
 // option) is the author's: its level, outputs and OpenTelemetry tee are
 // left as they are and log_level does not apply.
-func (id Identity) logger(given *xlog.Logger, cfg config.Backplane) *xlog.Logger {
+func (id Identity) logger(given *xlog.Logger, cfg config.Backplane, commit string) *xlog.Logger {
 	log := given
 	if log == nil {
 		level, err := xlog.ParseLevel(cfg.LogLevel.Get())
@@ -72,9 +71,16 @@ func (id Identity) logger(given *xlog.Logger, cfg config.Backplane) *xlog.Logger
 		cfg.LogLevel.Watch(func(v string) { setLevel(log, atomic, v) })
 	}
 
-	return log.With(
-		xlog.String("service", id.Service), xlog.String("instance", id.Instance), xlog.String("version", id.Version),
-	)
+	fields := []xlog.Field{xlog.String("service", id.Service), xlog.String("instance", id.Instance)}
+	if id.Version != "" {
+		fields = append(fields, xlog.String("version", id.Version))
+	}
+
+	if commit != "" {
+		fields = append(fields, xlog.String("commit", commit))
+	}
+
+	return log.With(fields...)
 }
 
 // setLevel applies a live log_level; one that does not parse keeps the

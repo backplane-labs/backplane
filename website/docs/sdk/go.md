@@ -55,6 +55,8 @@ func main() {
 
 Build identity is normally set by your build pipeline. The repository demonstrates linker flags for `pkg/backplane/build.Service`, `Version`, `Commit` and `Date`. Use a stable service name and a distinct build version when changing its contracts. Every version is immutable, including versions with `+` build metadata. If Consul already holds different declarations for the same service/version, `Run` fails before this process publishes its instance state or registers in the catalog. Replicas with identical declarations may share a version. See the [configuration reference](../reference/configuration.md) for identity overrides and listener defaults.
 
+Without a stamped or Go module version, the SDK omits `version` from service logs and `service.version` from its OTLP resource. A known commit is reported separately as `commit` in logs and `vcs.ref.head.revision` in OTLP. Consul still uses a `0.0.0+dev.<fingerprint>` key for an unversioned manifest, derived from the commit and declarations. The key is shared by the manifest and instance state, not used as a telemetry version. An explicit version, including a CalVer tag, passes through unchanged.
+
 ## Add infrastructure intentionally
 
 Install Consul with `consul.Driver()` from `pkg/backplane/drivers/consul`. A service that needs a database, NATS or Temporal adds the corresponding `pkg/backplane/infra` provider to its own dependency tree. The provider supplies a native client.

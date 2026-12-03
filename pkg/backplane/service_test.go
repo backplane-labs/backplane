@@ -23,10 +23,12 @@ import (
 	hv1 "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/gopherex/xlog"
 
+	backplanev1 "github.com/backplane-labs/backplane/backplanepb/v1"
 	helloconsolev1 "github.com/backplane-labs/backplane/examples/hello/proto/hello/console/v1"
 	hellov1 "github.com/backplane-labs/backplane/examples/hello/proto/hello/v1"
 	"github.com/backplane-labs/backplane/internal/testhttp"
@@ -282,8 +284,19 @@ func checkConsul(t *testing.T, addr, name string, p ports) {
 	})
 
 	keys, _, err := c.KV().Keys("backplane/services/"+name+"/manifests/", "", nil)
-	if err != nil || len(keys) != 1 || !strings.HasPrefix(keys[0], "backplane/services/"+name+"/manifests/0.0.0+") {
+	if err != nil || len(keys) != 1 || !strings.HasPrefix(keys[0], "backplane/services/"+name+"/manifests/0.0.0+dev.") {
 		t.Fatalf("manifest keys: %v %v", keys, err)
+	}
+
+	key := strings.TrimPrefix(keys[0], "backplane/services/"+name+"/manifests/")
+	instance, _, err := c.KV().Get("backplane/services/"+name+"/instances/"+name+"-1", nil)
+	if err != nil || instance == nil {
+		t.Fatalf("instance state unavailable: %v", err)
+	}
+
+	var state backplanev1.InstanceState
+	if err := proto.Unmarshal(instance.Value, &state); err != nil || state.GetVersion() != key {
+		t.Fatalf("instance manifest key %q, want %q: %v", state.GetVersion(), key, err)
 	}
 
 	if _, err := c.KV().Put(&api.KVPair{Key: "config/" + name + "/greeting", Value: []byte("hey")}, nil); err != nil {

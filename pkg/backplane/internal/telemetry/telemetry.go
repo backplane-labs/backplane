@@ -24,7 +24,7 @@ import (
 
 // Identity stamped into the resource.
 type Identity struct {
-	Service, Version, Instance, Environment string
+	Service, Version, Instance, Environment, Commit string
 }
 
 // Telemetry is a lifecycle component; start it first, it stops last.
@@ -105,6 +105,10 @@ func (t *Telemetry) Start(ctx context.Context) error {
 	}
 	if t.id.Environment != "" {
 		opts = append(opts, xsdk.WithAttributes(attribute.String("deployment.environment.name", t.id.Environment)))
+	}
+
+	if t.id.Commit != "" {
+		opts = append(opts, xsdk.WithAttributes(attribute.String("vcs.ref.head.revision", t.id.Commit)))
 	}
 
 	shutdown, err := xsdk.Setup(ctx, opts...)

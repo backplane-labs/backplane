@@ -14,11 +14,10 @@ import (
 	"github.com/gopherex/xlog"
 
 	backplanev1 "github.com/backplane-labs/backplane/backplanepb/v1"
-	"github.com/backplane-labs/backplane/pkg/backplane/build"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/node"
 )
 
-const devVersion = "0.0.0"
+const devManifestPrefix = "0.0.0+dev."
 
 // Run brings the service up and blocks until ctx ends, SIGINT/SIGTERM
 // arrives or a node's goroutine fails; then stops everything within the
@@ -111,8 +110,8 @@ func (c *core) Validate() error {
 	return nil
 }
 
-// seal ends declarations and builds the manifest; an unstamped version gets
-// the manifest's content hash so dev builds do not overwrite each other.
+// seal assigns unversioned builds a catalog key without changing their
+// reported product version.
 func (c *core) seal() (*backplanev1.Manifest, error) {
 	c.manifest.Seal()
 
@@ -121,10 +120,14 @@ func (c *core) seal() (*backplanev1.Manifest, error) {
 		return nil, fmt.Errorf("build: %w", err)
 	}
 
-	if m.GetVersion() == devVersion {
-		raw, _ := proto.MarshalOptions{Deterministic: true}.Marshal(m)
-		sum := sha256.Sum256(raw)
-		m.Version = devVersion + "+" + hex.EncodeToString(sum[:6])
+	if m.GetVersion() == "" {
+		raw, err := proto.MarshalOptions{Deterministic: true}.Marshal(m)
+		if err != nil {
+			return nil, fmt.Errorf("hash preview manifest: %w", err)
+		}
+
+		sum := sha256.Sum256(append(append(raw, 0), c.build.Commit...))
+		m.Version = devManifestPrefix + hex.EncodeToString(sum[:6])
 	}
 
 	return m, nil
@@ -195,7 +198,7 @@ func (c *core) presence(m *backplanev1.Manifest) Presence { //nolint:ireturn // 
 		Config: c.cfg, Identity: c.id, Manifest: m, Log: c.log, Configuration: c.conf,
 		PlatformPort: port16(c.cfg.InternalPort),
 		PrimaryPort:  c.primaryPort(), Listeners: c.listeners(),
-		Commit: build.Get().Commit, Transports: c.transports, Nodes: c.nodes,
+		Commit: c.build.Commit, Transports: c.transports, Nodes: c.nodes,
 	})
 	if err != nil {
 		c.log.Warn("discovery presence", xlog.Err(err))

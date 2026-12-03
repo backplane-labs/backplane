@@ -20,8 +20,6 @@ import (
 // ErrUnnamed: no name was stamped, given, or derivable from build info.
 var ErrUnnamed = errors.New("service name unknown: stamp build.Service with -ldflags -X")
 
-const shortRevision = 12
-
 // Set by the linker.
 //
 //nolint:gochecknoglobals // -ldflags -X can only set package variables
@@ -41,6 +39,7 @@ type Info struct {
 }
 
 // Get returns the stamped values, filling gaps from the Go build info.
+// A commit identifies the build but does not substitute for a missing version.
 func Get() Info {
 	info := Info{Service: Service, Version: Version, Commit: Commit, Date: Date}
 
@@ -70,17 +69,5 @@ func Get() Info {
 		}
 	}
 
-	if info.Version == "" && info.Commit != "" {
-		info.Version = "0.0.0+" + short(info.Commit)
-	}
-
 	return info
-}
-
-func short(rev string) string {
-	if len(rev) > shortRevision {
-		return rev[:shortRevision]
-	}
-
-	return rev
 }

@@ -188,8 +188,10 @@ func (s *Service[St]) State() *St { return s.state }
 func Open[C config.Backplaner, St any](
 	ctx context.Context, newState func(root Root[C]) (*St, error), opts ...Option,
 ) (*Service[St], error) {
+	info := build.Get()
+
 	o := options{
-		id: Identity{Service: build.Get().Service, Version: build.Get().Version}, slog: true,
+		id: Identity{Service: info.Service, Version: info.Version}, slog: true,
 		args: os.Args, stdout: os.Stdout,
 	}
 	for _, opt := range opts {
@@ -239,7 +241,7 @@ func Open[C config.Backplaner, St any](
 		return nil, errors.Join(fmt.Errorf("backplane: %w", err), conf.Close())
 	}
 
-	c := newCore(ctx, o, link.ConfigState(conf), block)
+	c := newCore(ctx, o, link.ConfigState(conf), block, info)
 
 	if err := c.mesh.platformErr(); err != nil {
 		return nil, errors.Join(fmt.Errorf("backplane: %w", err), c.Close())

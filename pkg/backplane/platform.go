@@ -8,7 +8,6 @@ import (
 
 	"github.com/gopherex/xlog"
 
-	"github.com/backplane-labs/backplane/pkg/backplane/build"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/listener"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/manifest"
 	"github.com/backplane-labs/backplane/pkg/backplane/internal/mtls"
@@ -74,11 +73,10 @@ type Info struct {
 }
 
 func (c *core) info(w http.ResponseWriter, _ *http.Request) {
-	b := build.Get()
 	info := Info{
 		Service: c.id.Service, Version: c.id.Version, Instance: c.id.Instance, Advertise: c.id.Advertise,
 		Environment: c.id.Environment, SDKVersion: manifest.SDKVersion(), GoVersion: runtime.Version(),
-		Commit: b.Commit, BuildDate: b.Date,
+		Commit: c.build.Commit, BuildDate: c.build.Date,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
