@@ -16,6 +16,7 @@ import (
 // dependency is optional for a service: an empty address means "without it".
 type Backplane struct {
 	Consul   Consul   `desc:"Service discovery, catalog registration and instance state." json:"consul"`
+	Start    Start    `desc:"Bound of the start: required dependencies and the tree."     json:"start"`
 	Shutdown Shutdown `desc:"Graceful stop budget."                                       json:"shutdown"`
 	Health   Health   `desc:"Probe evaluation."                                           json:"health"`
 	// Limits of the SDK's HTTP and gRPC servers (public and platform ports).
@@ -176,6 +177,14 @@ func (c NATSConnection) Resolved() NATSConnection {
 	}
 
 	return out
+}
+
+// Start of the instance: required dependencies are provided with backoff
+// while readiness stays false; past the timeout Run fails, naming the
+// dependency still not ready, and the process exits for the orchestrator to
+// restart it. An orchestrator's startup probe must allow longer than this.
+type Start struct {
+	Timeout time.Duration `desc:"Longest the start waits for required dependencies and the tree; then Run fails naming what is not ready." json:"timeout" schemapb:"default=5m"`
 }
 
 // Shutdown of the instance: readiness drops, Consul deregisters, then after

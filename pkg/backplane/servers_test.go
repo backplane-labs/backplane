@@ -547,6 +547,7 @@ func TestOpenValidation(t *testing.T) {
 		"name digit":        {opts: []backplane.Option{consuldriver.Driver(), backplane.Name("1svc")}, want: "service name"},
 		"stages over total": {env: map[string]string{"BACKPLANE_SHUTDOWN_TIMEOUT": "5s"}, want: "listeners + reserve"},
 		"no listeners":      {env: map[string]string{"BACKPLANE_SHUTDOWN_LISTENERS": "0s"}, want: "shutdown.listeners"},
+		"no start timeout":  {env: map[string]string{"BACKPLANE_START_TIMEOUT": "0s"}, want: "start.timeout"},
 		"negative reserve":  {env: map[string]string{"BACKPLANE_SHUTDOWN_RESERVE": "-1s"}, want: "shutdown.reserve"},
 		"health timeout": {
 			env: map[string]string{"BACKPLANE_HEALTH_INTERVAL": "1s", "BACKPLANE_HEALTH_TIMEOUT": "2s"}, want: "health.timeout",

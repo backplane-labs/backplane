@@ -68,15 +68,8 @@ func (c *core) Run(ctx context.Context) error {
 
 	go c.watchSignals(sigs, cancelRun, stopping, done)
 
-	var cause error
-
-	if err := c.svc.Start(runCtx); err != nil {
-		if runCtx.Err() == nil {
-			cause = fmt.Errorf("backplane: start: %w", err)
-		} else {
-			c.log.Info("stopped during start")
-		}
-	} else {
+	started, cause := c.start(runCtx)
+	if started {
 		select {
 		case <-runCtx.Done():
 			c.log.Info("stopping")
@@ -96,6 +89,32 @@ func (c *core) Run(ctx context.Context) error {
 
 	return cause
 }
+
+// start brings the tree up within Start.Timeout. It reports whether it
+// completed and why not (nil for a stop requested during it).
+func (c *core) start(runCtx context.Context) (bool, error) {
+	startCtx, cancel := context.WithTimeoutCause(runCtx, c.cfg.Start.Timeout, errStartTimeout)
+	defer cancel()
+
+	err := c.svc.Start(startCtx)
+
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(context.Cause(startCtx), errStartTimeout):
+		return false, fmt.Errorf("backplane: start: not ready within %v: %w", c.cfg.Start.Timeout, err)
+	case runCtx.Err() == nil:
+		return false, fmt.Errorf("backplane: start: %w", err)
+	default:
+		c.log.Info("stopped during start")
+
+		return false, nil
+	}
+}
+
+// errStartTimeout is the cause of a start past Start.Timeout: the tree's
+// error then names the node that was still starting.
+var errStartTimeout = errors.New("start timeout")
 
 // Validate reports the declaration errors Run would fail with — a prefix
 // served twice, api.MTLS and plain routes on one port, api.MTLS without a

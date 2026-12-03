@@ -452,6 +452,31 @@ func TestOperatorOf(t *testing.T) {
 	}
 }
 
+// TestStartTimeoutNamesTheDependency: a required dependency still not
+// provided when Start.Timeout ends fails Run with its name and last error
+// instead of waiting forever.
+func TestStartTimeoutNamesTheDependency(t *testing.T) {
+	setup(t, "")
+	t.Setenv("BACKPLANE_START_TIMEOUT", "200ms")
+
+	svc, err := backplane.Open(t.Context(), func(root backplane.Root[testConfig]) (*testState, error) {
+		never := deps.Func(func(context.Context) (string, error) { return "", errDown })
+
+		return &testState{
+			Conn: deps.NewDependency(root, never, deps.Name("never"), deps.Backoff(10*time.Millisecond, 20*time.Millisecond)),
+		}, nil
+	}, baseOptions("svc-start-timeout")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = wait(t, run(t.Context(), svc))
+	if !errors.Is(err, errDown) || !strings.Contains(err.Error(), "never") ||
+		!strings.Contains(err.Error(), "not ready within 200ms") {
+		t.Fatalf("run = %v, want the start timeout naming %q with its last error", err, "never")
+	}
+}
+
 // TestStopWhileDependencyRetries: a stop requested while a required
 // dependency is still retrying is not an error, and what was already
 // provided is closed.

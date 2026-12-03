@@ -22,6 +22,8 @@
 //
 // Configuration, telemetry, health and the platform listener start before the service tree.
 // The SDK then opens the internal API and public listeners, registers the instance and marks it serving.
+// The start is bounded by Start.Timeout: a required dependency still not
+// provided by then fails Run with its name and last error.
 // It stops in exact reverse within Shutdown.Timeout: readiness drops, the
 // instance deregisters, after Shutdown.Drain the listeners and the internal
 // API finish in-flight calls within one Shutdown.Listeners window (then
@@ -289,7 +291,15 @@ func validate(b config.Backplane) error {
 			fmt.Errorf("%w: mesh.platform must be plain, accept or mtls, got %q", ErrConfig, b.Mesh.Platform))
 	}
 
-	return errors.Join(validateShutdown(b.Shutdown), validateHealth(b.Health), histograms, mesh)
+	return errors.Join(validateStart(b.Start), validateShutdown(b.Shutdown), validateHealth(b.Health), histograms, mesh)
+}
+
+func validateStart(s config.Start) error {
+	if s.Timeout <= 0 {
+		return fmt.Errorf("%w: start.timeout must be positive, got %v", ErrConfig, s.Timeout)
+	}
+
+	return nil
 }
 
 // validateShutdown: the stages fit the budget, leaving the reserve.
