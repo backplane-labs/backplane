@@ -101,14 +101,14 @@ type Config struct {
 
 // Pool bounds the queries' pool.
 type Pool struct {
-	MaxConns              int64         `desc:"Most open connections."                                                                json:"max_conns"                schemapb:"default=10;gt=0"`
-	MinConns              int64         `desc:"Connections kept open."                                                                json:"min_conns"                schemapb:"default=0;gte=0"`
-	MinIdleConns          int64         `desc:"Idle connections kept open."                                                           json:"min_idle_conns"           schemapb:"default=0;gte=0"`
-	MaxConnLifetime       time.Duration `desc:"A connection this old is closed."                                                      json:"max_conn_lifetime"        schemapb:"default=1h;gt=0"`
-	MaxConnLifetimeJitter time.Duration `desc:"Random extra lifetime, so connections do not all close at once."                       json:"max_conn_lifetime_jitter" schemapb:"default=5m;gte=0"`
-	MaxConnIdleTime       time.Duration `desc:"A connection idle this long is closed."                                                json:"max_conn_idle_time"       schemapb:"default=30m;gt=0"`
-	HealthCheckPeriod     time.Duration `desc:"How often idle connections are checked."                                               json:"health_check_period"      schemapb:"default=1m;gt=0"`
-	AcquireTimeout        time.Duration `desc:"Longest wait for a free connection, then ErrAcquireTimeout; 0: the caller's deadline." json:"acquire_timeout"          schemapb:"default=5s;gte=0"`
+	MaxConns              int64         `desc:"Most open connections."                                             json:"max_conns"                schemapb:"default=10;gt=0"`
+	MinConns              int64         `desc:"Connections kept open."                                             json:"min_conns"                schemapb:"default=0;gte=0"`
+	MinIdleConns          int64         `desc:"Idle connections kept open."                                        json:"min_idle_conns"           schemapb:"default=0;gte=0"`
+	MaxConnLifetime       time.Duration `desc:"A connection this old is closed."                                   json:"max_conn_lifetime"        schemapb:"default=1h;gt=0"`
+	MaxConnLifetimeJitter time.Duration `desc:"Random extra lifetime, so connections do not all close at once."    json:"max_conn_lifetime_jitter" schemapb:"default=5m;gte=0"`
+	MaxConnIdleTime       time.Duration `desc:"A connection idle this long is closed."                             json:"max_conn_idle_time"       schemapb:"default=30m;gt=0"`
+	HealthCheckPeriod     time.Duration `desc:"How often idle connections are checked."                            json:"health_check_period"      schemapb:"default=1m;gt=0"`
+	AcquireTimeout        time.Duration `desc:"Wait for a connection or a slot to dial; 0: the caller's deadline." json:"acquire_timeout"          schemapb:"default=5s;gte=0"`
 }
 
 // Listen is the LISTEN sessions' pool.
@@ -277,8 +277,8 @@ type DB struct {
 	// Trm owns transaction boundaries: tx.Do, tx.DoSerializable.
 	Trm tx.Trm
 	// DB routes to the context's transaction, else the pool; generated
-	// queries run on it, waiting at most pool.acquire_timeout for a free
-	// connection (ErrAcquireTimeout).
+	// queries run on it. pool.acquire_timeout bounds the wait for a reusable
+	// connection or a new slot (ErrAcquireTimeout), not the dial.
 	DB tx.DB
 
 	listen *pgxpool.Pool
@@ -425,6 +425,8 @@ func Open(ctx context.Context, log *xlog.Logger, cfg Config, opts ...Option) (*D
 		c.ConnConfig.Tracer = multitracer.New(otelpgx.NewTracer(), queryLog)
 	}
 
+	poolCfg.BeforeConnect = beforeDial
+
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: pool: %w", err)
@@ -443,7 +445,7 @@ func Open(ctx context.Context, log *xlog.Logger, cfg Config, opts ...Option) (*D
 	}
 
 	queries.timeouts, err = otel.Meter(meterName).Int64Counter("backplane.postgres.acquire.timeouts",
-		metric.WithDescription("Waits for a free connection cut by pool.acquire_timeout"))
+		metric.WithDescription("Waits for a reusable connection or slot cut by pool.acquire_timeout"))
 	if err != nil {
 		log.Warn("postgres: acquire timeout counter unavailable", xlog.Err(err))
 	}

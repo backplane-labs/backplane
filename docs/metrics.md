@@ -17,7 +17,7 @@ resource carries `service.name`, `service.version`, `service.instance.id` and
 | `backplane.transport.connected` | gauge | `transport` (`consul`) | 1 while the transport is connected |
 | `backplane.nats.connected` | gauge | `conn` | 1 while an `infra/nats` connection is up |
 | `backplane.panics` | counter | `where` | Recovered panics |
-| `backplane.postgres.acquire.timeouts` | counter | `pool` | Queries that found no free connection in time |
+| `backplane.postgres.acquire.timeouts` | counter | `pool` | Queries that could not acquire a reusable connection or a new slot in time |
 
 Instrumented libraries, with their own names:
 

@@ -13,8 +13,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-// ErrAcquireTimeout: no connection of the pool came free within
-// pool.acquire_timeout; the caller's own deadline had not passed.
+// ErrAcquireTimeout: no reusable connection or slot for a new connection
+// became available within pool.acquire_timeout, before the caller's deadline.
 var ErrAcquireTimeout = errors.New("postgres: no free connection within acquire_timeout")
 
 // bounded runs queries on the pool, waiting at most timeout for a free
@@ -28,7 +28,23 @@ type bounded struct {
 	attrs    metric.MeasurementOption
 }
 
-// acquire takes a connection, the wait bounded by timeout.
+type acquireTimerKey struct{}
+
+// beforeDial stops the wait budget once pgx reserves a slot and starts its
+// constructor. Puddle preserves the acquiring context's values in the constructor.
+func beforeDial(ctx context.Context, _ *pgx.ConnConfig) error {
+	switch timer := ctx.Value(acquireTimerKey{}).(type) {
+	case nil:
+		return nil
+	case *time.Timer:
+		timer.Stop()
+	}
+
+	return nil
+}
+
+// acquire bounds the wait for a reusable connection or a new slot. After
+// a dial starts, pgx and the caller's context own the remaining deadlines.
 func (b bounded) acquire(ctx context.Context) (*pgxpool.Conn, error) {
 	if b.timeout <= 0 {
 		conn, err := b.pool.Acquire(ctx)
@@ -39,18 +55,23 @@ func (b bounded) acquire(ctx context.Context) (*pgxpool.Conn, error) {
 		return conn, nil
 	}
 
-	wait, cancel := context.WithTimeout(ctx, b.timeout)
-	defer cancel()
+	wait, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 
-	conn, err := b.pool.Acquire(wait)
+	timer := time.AfterFunc(b.timeout, func() { cancel(ErrAcquireTimeout) })
+	defer timer.Stop()
+
+	conn, err := b.pool.Acquire(context.WithValue(wait, acquireTimerKey{}, timer))
 	if err == nil {
 		return conn, nil
 	}
 
-	if ctx.Err() == nil && errors.Is(wait.Err(), context.DeadlineExceeded) {
-		b.timeouts.Add(context.WithoutCancel(ctx), 1, b.attrs)
+	if errors.Is(err, context.Canceled) && errors.Is(context.Cause(wait), ErrAcquireTimeout) {
+		if b.timeouts != nil {
+			b.timeouts.Add(context.WithoutCancel(ctx), 1, b.attrs)
+		}
 
-		return nil, fmt.Errorf("%w (%s): %w", ErrAcquireTimeout, b.timeout, err)
+		return nil, fmt.Errorf("%w (%s): %w", ErrAcquireTimeout, b.timeout, context.DeadlineExceeded)
 	}
 
 	return nil, fmt.Errorf("postgres: acquire: %w", err)

@@ -51,7 +51,7 @@ The `pkg/backplane/infra` providers reconnect for ever, so only a closed NATS co
 | Provider | Reconnect | Terminal |
 | --- | --- | --- |
 | `infra/nats` | for ever, `ReconnectWait` with jitter, also after repeated authorization errors; with `nats.WithJetStream()` readiness also needs JetStream to answer (an account info request within the probe's deadline) | the connection is closed |
-| `infra/postgres` | the pgx pool dials per acquire; a wait for a free connection gives up after `pool.acquire_timeout` (`ErrAcquireTimeout`) | none |
+| `infra/postgres` | `pool.acquire_timeout` bounds waiting for a reusable connection or room in the pool (`ErrAcquireTimeout`); a new connection uses `connect_timeout` and the caller can stop waiting at its own deadline | none |
 | `infra/valkey` | the client reconnects by itself | none |
 | `infra/temporal` | the gRPC connection reconnects with capped backoff | none |
 

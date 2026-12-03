@@ -107,7 +107,7 @@ control-plane listener. Production exposure and upstream discovery belong to the
 | `BACKPLANE_PG_STATEMENT_CACHE_CAPACITY`, `_DESCRIPTION_CACHE_CAPACITY` | `512` | statements / descriptions cached per connection |
 | `BACKPLANE_PG_POOL_MAX_CONNS`, `_MIN_CONNS`, `_MIN_IDLE_CONNS` | `10`, `0`, `0` | pool bounds: explicit, never derived from the node's CPUs |
 | `BACKPLANE_PG_POOL_MAX_CONN_LIFETIME`, `_MAX_CONN_LIFETIME_JITTER`, `_MAX_CONN_IDLE_TIME`, `_HEALTH_CHECK_PERIOD` | `1h`, `5m`, `30m`, `1m` | connection lifetime and idle checks |
-| `BACKPLANE_PG_POOL_ACQUIRE_TIMEOUT` | `5s` | longest wait for a free connection, then `ErrAcquireTimeout`; `0s`: the caller's deadline |
+| `BACKPLANE_PG_POOL_ACQUIRE_TIMEOUT` | `5s` | wait for a reusable connection or a slot, then `ErrAcquireTimeout`; a new connection uses `connect_timeout` and the caller's deadline |
 | `BACKPLANE_PG_LISTEN_DSN` | — | direct connection of the separate LISTEN pool, bypassing a pooler; empty: the main DSN |
 | `BACKPLANE_PG_LISTEN_MAX_CONNS`, `_MAX_CONN_LIFETIME`, `_MAX_CONN_LIFETIME_JITTER`, `_MAX_CONN_IDLE_TIME`, `_HEALTH_CHECK_PERIOD` | `2`, `1h`, `5m`, `30m`, `1m` | the LISTEN pool's bounds |
 | `BACKPLANE_CONSUL_ADDR` | — | **required** for backplane (optional for services): the registry follows the catalog and `backplane/services/` |
