@@ -5,7 +5,7 @@ import (
 	"net"
 	"os"
 
-	"go.opentelemetry.io/otel/log/global"
+	"go.opentelemetry.io/otel"
 
 	"github.com/gopherex/xlog"
 	xlogtrace "github.com/gopherex/xtrace/contrib/libs/xlog"
@@ -59,7 +59,7 @@ func (id Identity) logger(given *xlog.Logger, cfg config.Backplane, commit strin
 
 		// Both outputs pass everything; the atomic level gates the tee.
 		stdout := xlog.NewJSON(xlog.WithLevel(xlog.TraceLevel)).Core()
-		otlp := xlogtrace.Core(global.GetLoggerProvider().Logger(id.Service))
+		otlp := xlogtrace.Core(otel.Logger(id.Service))
 		log = xlog.NewJSON(append(xlogtrace.Options(),
 			xlog.WithAtomicLevel(atomic), xlog.WithCore(xlog.NewTeeCore(stdout, otlp)),
 			xlog.WithErrorRenderer(errtext.Render))...)

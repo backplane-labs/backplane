@@ -62,7 +62,8 @@ wsproto.Serve(svc, "/ws/", origins,
     call, and canceling it closes the socket (for example, on session revocation);
   - `next` returns when the connection closes.
 - **`api.CallMiddleware`** (`wsrpc.Middleware`) wraps registered handlers, including the
-  optional fallback. It runs inside the SDK's panic recovery and tracing.
+  optional fallback. It runs inside the SDK's panic recovery and the single RPC server
+  span created by ws-proto from the W3C trace context in the `OPEN` metadata.
 - **`api.UnknownHandler`** (`wsrpc.Handler`) handles unregistered methods. With it, call
   middleware can send response metadata before the fallback returns `Unimplemented`.
   Without it, ws-proto returns `Unimplemented` before running call middleware.

@@ -30,14 +30,13 @@ sampling sees whole traces). The other samplers are OpenTelemetry's:
 apply to SDK services.
 
 Every call a service serves is a server span that continues the caller's
-trace: HTTP and gRPC through OpenTelemetry's instrumentation, ws-proto from
-the `traceparent`/`tracestate` headers on the call's OPEN frame. A gRPC or
-ws-proto call's span is an error only for a server fault (`Unknown`,
-`DeadlineExceeded`, `Unimplemented`, `Internal`, `Unavailable`, `DataLoss`):
-a refusal to the client (`NotFound`, `InvalidArgument`, `PermissionDenied`,
-`FailedPrecondition`, ...) leaves it unset, with its code in an attribute.
-Return an expected refusal as such a status, not as a plain error, which
-counts as `Unknown`.
+trace. HTTP and gRPC use OpenTelemetry's instrumentation. For WebSocket RPC,
+ws-proto creates the RPC span from the `traceparent` and `tracestate` headers
+on the `OPEN` frame. Both RPC transports record the status code as a span
+attribute. gRPC marks `Unknown`, `DeadlineExceeded`, `Unimplemented`,
+`Internal`, `Unavailable`, and `DataLoss` as errors. ws-proto marks `Unknown`,
+`Internal`, `Unavailable`, and `DataLoss` as errors. Return an expected refusal
+as a status such as `NotFound`, not as a plain error, which counts as `Unknown`.
 
 An error's text never carries what it may hide out of the service: the
 SDK's root logger and its components' spans render every error (log

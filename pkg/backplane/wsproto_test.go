@@ -7,6 +7,11 @@ import (
 	"sync"
 	"testing"
 
+	"go.opentelemetry.io/otel"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -98,8 +103,21 @@ func greet(ctx context.Context, s *wsrpc.Stream) error {
 	return s.Send(&hellov1.GreetResponse{Greeting: "hi " + in.GetName() + " from " + user})
 }
 
-//nolint:paralleltest // t.Setenv: the SDK block reads the process environment
 func TestWSProtoConnections(t *testing.T) {
+	const traceID, parentID = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	prevProvider, prevPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
+	otel.SetTracerProvider(provider)
+	t.Cleanup(func() {
+		otel.SetTracerProvider(prevProvider)
+		otel.SetTextMapPropagator(prevPropagator)
+	})
+
 	p := setup(t, "")
 
 	svc, err := backplane.Open(t.Context(), func(backplane.Root[testConfig]) (*testState, error) {
@@ -136,7 +154,10 @@ func TestWSProtoConnections(t *testing.T) {
 	defer cc.Close()
 
 	call := func(name string) (string, error) {
-		s, err := cc.NewStream(ctx, hellov1.HelloService_Greet_FullMethodName, nil)
+		s, err := cc.NewStream(ctx, hellov1.HelloService_Greet_FullMethodName, map[string]string{
+			"Traceparent": "00-" + traceID + "-" + parentID + "-01",
+			"Tracestate":  "test=present",
+		})
 		if err != nil {
 			return "", err
 		}
@@ -203,5 +224,32 @@ func TestWSProtoConnections(t *testing.T) {
 
 	if err := wait(t, done); err != nil {
 		t.Fatalf("run: %v", err)
+	}
+
+	var serverSpans, failures int
+
+	for _, span := range recorder.Ended() {
+		if span.SpanKind() != trace.SpanKindServer || span.SpanContext().TraceID().String() != traceID {
+			continue
+		}
+
+		serverSpans++
+
+		if span.InstrumentationScope().Name != "github.com/gopherex/ws-proto/wsrpc" {
+			t.Errorf("unexpected server instrumentation: %s", span.InstrumentationScope().Name)
+		}
+
+		parent := span.Parent()
+		if parent.SpanID().String() != parentID || !parent.IsRemote() || parent.TraceState().String() != "test=present" {
+			t.Errorf("server span did not continue the OPEN context: %v", parent)
+		}
+
+		if span.Status().Code == otelcodes.Error {
+			failures++
+		}
+	}
+
+	if serverSpans != 2 || failures != 1 {
+		t.Errorf("want one server span for each RPC and one panic failure; got %d spans, %d failures", serverSpans, failures)
 	}
 }
