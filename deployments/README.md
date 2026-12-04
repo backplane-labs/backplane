@@ -42,6 +42,7 @@ the instance state.
 | `BACKPLANE_CONSUL_TAGS` | — | tags of the catalog registration, JSON list |
 | `BACKPLANE_CONSUL_CHECK_INTERVAL`, `_CHECK_TIMEOUT`, `_DEREGISTER_AFTER` | `10s`, `5s`, `1m` | gRPC health check of the registration |
 | `BACKPLANE_CONSUL_SESSION_TTL` | `30s` | session of the instance state (clamped to 10s..24h) |
+| `BACKPLANE_BUILD_VERSION`, `BACKPLANE_BUILD_COMMIT` | — | version and commit of the build when the binary is not stamped with `-ldflags -X …/build.Version/Commit`; a stamp wins. Set them in the image's last layer (`ARG` + `ENV` after `COPY`) so the binary is identical across commits and the build cache holds |
 | `BACKPLANE_START_TIMEOUT` | `5m` | longest the start waits for required dependencies (provided with backoff, readiness false meanwhile); past it `Run` fails naming the dependency still not ready and its last error, and the process exits for the orchestrator to restart it. A startup probe must allow longer |
 | `BACKPLANE_SHUTDOWN_TIMEOUT` | `25s` | whole stop budget |
 | `BACKPLANE_SHUTDOWN_DRAIN` | `3s` | pause between deregistration and closing the listeners |
