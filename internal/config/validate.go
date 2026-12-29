@@ -62,10 +62,16 @@ func (e *engines) get(s *sp.Schema) (*sp.Engine, error) {
 // so masked values count as present and valid.
 // check parses values and validates the valid part: paths rejected by
 // parse are left out of the override and the rest still goes through the
-// schemas, so one answer lists every problem.
-func (e *engines) check(svc registry.Service, values map[string]string) (override, []Violation, error) {
+// schemas, so one answer lists every problem. Secrets left masked are
+// first taken from current, the values of the current revision.
+func (e *engines) check(
+	svc registry.Service, values map[string]string, current map[string]json.RawMessage,
+) (override, []Violation, error) {
 	latest := svc.Latest()
-	o, violations := parse(latest.GetConfig(), values)
+	values, violations := restore(svc, values, current)
+
+	o, rejected := parse(latest.GetConfig(), values)
+	violations = append(violations, rejected...)
 
 	schema, err := e.validate(svc, latest, o)
 

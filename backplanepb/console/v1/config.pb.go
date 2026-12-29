@@ -595,7 +595,9 @@ type ValidateOverrideRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Service string                 `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
 	// Live path -> JSON text of the value.
-	Values        map[string]string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Values map[string]string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// As in SaveRevisionRequest.
+	BaseRevision  *uint64 `protobuf:"varint,3,opt,name=base_revision,json=baseRevision,proto3,oneof" json:"base_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -642,6 +644,13 @@ func (x *ValidateOverrideRequest) GetValues() map[string]string {
 		return x.Values
 	}
 	return nil
+}
+
+func (x *ValidateOverrideRequest) GetBaseRevision() uint64 {
+	if x != nil && x.BaseRevision != nil {
+		return *x.BaseRevision
+	}
+	return 0
 }
 
 type ValidateOverrideResponse struct {
@@ -700,7 +709,9 @@ type ConfigViolation struct {
 	// malformed JSON) or no instance is live (validated on schema defaults).
 	Instance string `protobuf:"bytes,2,opt,name=instance,proto3" json:"instance,omitempty"`
 	// Machine code: schemapb's ErrorCode name, or NOT_LIVE, INVALID_JSON,
-	// NULL_VALUE.
+	// NULL_VALUE, UNDECLARED, STALE_REVISION (base_revision is not the
+	// current revision) or SECRET_REQUIRED (the secret must be entered: there
+	// is none to keep, or a field it is bound to changed).
 	Code          string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -769,8 +780,12 @@ type SaveRevisionRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Service string                 `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
 	// Live path -> JSON text of the value; empty clears every override.
-	Values        map[string]string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Comment       string            `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	Values  map[string]string `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Comment string            `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	// The current revision the change was made from, 0 for none yet. When
+	// another one is current by now, nothing is saved: STALE_REVISION. Absent:
+	// not checked.
+	BaseRevision  *uint64 `protobuf:"varint,4,opt,name=base_revision,json=baseRevision,proto3,oneof" json:"base_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -824,6 +839,13 @@ func (x *SaveRevisionRequest) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *SaveRevisionRequest) GetBaseRevision() uint64 {
+	if x != nil && x.BaseRevision != nil {
+		return *x.BaseRevision
+	}
+	return 0
 }
 
 type SaveRevisionResponse struct {
@@ -894,8 +916,10 @@ type RollbackRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Service string                 `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
 	// The revision whose values become the new revision.
-	Revision      uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	Comment       string `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	Revision uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Comment  string `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	// As in SaveRevisionRequest: the current revision, not the restored one.
+	BaseRevision  *uint64 `protobuf:"varint,4,opt,name=base_revision,json=baseRevision,proto3,oneof" json:"base_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -949,6 +973,13 @@ func (x *RollbackRequest) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *RollbackRequest) GetBaseRevision() uint64 {
+	if x != nil && x.BaseRevision != nil {
+		return *x.BaseRevision
+	}
+	return 0
 }
 
 type RollbackResponse struct {
@@ -1153,13 +1184,15 @@ const file_backplanepb_console_v1_config_proto_rawDesc = "" +
 	"\x15ListRevisionsResponse\x12<\n" +
 	"\trevisions\x18\x01 \x03(\v2\x1e.backplane.console.v1.RevisionR\trevisions\x12\x1f\n" +
 	"\vnext_before\x18\x02 \x01(\x04R\n" +
-	"nextBefore\"\xc1\x01\n" +
+	"nextBefore\"\xfd\x01\n" +
 	"\x17ValidateOverrideRequest\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12Q\n" +
-	"\x06values\x18\x02 \x03(\v29.backplane.console.v1.ValidateOverrideRequest.ValuesEntryR\x06values\x1a9\n" +
+	"\x06values\x18\x02 \x03(\v29.backplane.console.v1.ValidateOverrideRequest.ValuesEntryR\x06values\x12(\n" +
+	"\rbase_revision\x18\x03 \x01(\x04H\x00R\fbaseRevision\x88\x01\x01\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x10\n" +
+	"\x0e_base_revision\"a\n" +
 	"\x18ValidateOverrideResponse\x12E\n" +
 	"\n" +
 	"violations\x18\x01 \x03(\v2%.backplane.console.v1.ConfigViolationR\n" +
@@ -1168,24 +1201,28 @@ const file_backplanepb_console_v1_config_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1a\n" +
 	"\binstance\x18\x02 \x01(\tR\binstance\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\"\xd3\x01\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\x8f\x02\n" +
 	"\x13SaveRevisionRequest\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12M\n" +
 	"\x06values\x18\x02 \x03(\v25.backplane.console.v1.SaveRevisionRequest.ValuesEntryR\x06values\x12\x18\n" +
-	"\acomment\x18\x03 \x01(\tR\acomment\x1a9\n" +
+	"\acomment\x18\x03 \x01(\tR\acomment\x12(\n" +
+	"\rbase_revision\x18\x04 \x01(\x04H\x00R\fbaseRevision\x88\x01\x01\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc0\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x10\n" +
+	"\x0e_base_revision\"\xc0\x01\n" +
 	"\x14SaveRevisionResponse\x12:\n" +
 	"\brevision\x18\x01 \x01(\v2\x1e.backplane.console.v1.RevisionR\brevision\x12E\n" +
 	"\n" +
 	"violations\x18\x02 \x03(\v2%.backplane.console.v1.ConfigViolationR\n" +
 	"violations\x12%\n" +
-	"\x0edelivery_error\x18\x03 \x01(\tR\rdeliveryError\"a\n" +
+	"\x0edelivery_error\x18\x03 \x01(\tR\rdeliveryError\"\x9d\x01\n" +
 	"\x0fRollbackRequest\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x04R\brevision\x12\x18\n" +
-	"\acomment\x18\x03 \x01(\tR\acomment\"\xbc\x01\n" +
+	"\acomment\x18\x03 \x01(\tR\acomment\x12(\n" +
+	"\rbase_revision\x18\x04 \x01(\x04H\x00R\fbaseRevision\x88\x01\x01B\x10\n" +
+	"\x0e_base_revision\"\xbc\x01\n" +
 	"\x10RollbackResponse\x12:\n" +
 	"\brevision\x18\x01 \x01(\v2\x1e.backplane.console.v1.RevisionR\brevision\x12E\n" +
 	"\n" +
@@ -1286,6 +1323,9 @@ func file_backplanepb_console_v1_config_proto_init() {
 	if File_backplanepb_console_v1_config_proto != nil {
 		return
 	}
+	file_backplanepb_console_v1_config_proto_msgTypes[8].OneofWrappers = []any{}
+	file_backplanepb_console_v1_config_proto_msgTypes[11].OneofWrappers = []any{}
+	file_backplanepb_console_v1_config_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

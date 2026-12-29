@@ -31,7 +31,7 @@ For hello, `greeter.suffix` and `greeter.excited` are live. `greeter.salute` is 
 
 ## Concurrent edits
 
-The save carries a base revision. If another operator saved first, read the latest configuration and compare changes. Rebase the draft intentionally. Do not silently overwrite the newer revision or assume an HTTP/RPC retry is harmless.
+The save, the check and the rollback carry a base revision (`base_revision`: the current one the page read, 0 before the first). If another operator saved first, nothing is saved and the answer has a violation with the code `STALE_REVISION`: read the latest configuration and compare changes. A client that leaves the field out is not checked. Rebase the draft intentionally. Do not silently overwrite the newer revision or assume an HTTP/RPC retry is harmless.
 
 ## Rollback
 
@@ -39,6 +39,10 @@ Open the desired historical revision, review the diff and request rollback. Roll
 
 ## Secrets and audit
 
-Masked fields must not be copied as literal secret values. Control audit records changed key names and revision identifiers, not configuration values or revision comments. Application logs and validators remain responsible for avoiding secret disclosure.
+Secrets never leave the server: `GetConfig`, `WatchConfig`, `ListRevisions` and the answers to a save show `"***"` in their place, in the history too. Sent back in an override, `"***"` keeps the value in force, so a page may change one field and send the rest as it read it. With no value to keep the save is refused with `SECRET_REQUIRED`. In a list, `"***"` is kept only for an item that is otherwise unchanged and the only one of its kind.
+
+A service may bind a secret to other fields, such as a gateway key to the gateway's address. When one of them changes, enter the secret again, or clear it with an empty string; otherwise `SaveRevision`, `ValidateOverride` and `Rollback` refuse with `SECRET_REQUIRED`.
+
+Control audit records changed key names and revision identifiers, not configuration values or revision comments. Application logs and validators remain responsible for avoiding secret disclosure.
 
 See [ConfigService](../reference/services/config-service.md) for request fields, errors and snapshot watches, and [SDK configuration](../sdk/configuration.md) for author behavior.

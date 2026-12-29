@@ -270,7 +270,7 @@ export class PlatformFixture implements ClientRuntime {
     const effective = {
       greeter: {
         suffix: '!',
-        limits: { max: 5, window: 30_000_000_000 },
+        limits: { max: 5, window: 30_000_000_000, token: '***' },
         port: 8080,
         timeout: 5_000_000_000,
         token: '***',
@@ -296,6 +296,7 @@ export class PlatformFixture implements ClientRuntime {
                           fields: [
                             { name: 'max', title: 'Max', kind: { case: 'int64', value: { default: 5n } } },
                             { name: 'window', title: 'Window', kind: { case: 'duration', value: {} } },
+                            { name: 'token', title: 'Token', secret: true, kind: { case: 'string', value: {} } },
                           ],
                         },
                       },
@@ -412,6 +413,10 @@ export class PlatformFixture implements ClientRuntime {
       saveRevision(request: api.SaveRevisionRequest) {
         return reply(() => {
           beforeWrite();
+          if (request.baseRevision !== fixture.revision.revision)
+            return create(api.SaveRevisionResponseSchema, {
+              violations: [{ code: 'STALE_REVISION', message: 'Another revision is current' }],
+            });
           fixture.revision = create(api.RevisionSchema, {
             service: request.service,
             revision: fixture.revision.revision + 1n,

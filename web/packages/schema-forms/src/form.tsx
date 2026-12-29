@@ -61,7 +61,10 @@ const itemAction: CSSProperties = { justifySelf: 'start' };
 
 export interface SchemaFormProps {
   schema: Schema;
-  /** Native schemapb values; never pass a masked display projection here. */
+  /**
+   * Native schemapb values. A secret may be SECRET_MASK only when the receiver
+   * of the form keeps the saved value for it.
+   */
   initialValues?: NativeStruct;
   /** Change to load another record/revision and discard the previous draft. */
   resetKey?: string | number;
@@ -757,6 +760,9 @@ function ChoiceControl({
   );
 }
 
+/** A secret as the platform answers it; sent back, it keeps the saved value. */
+export const SECRET_MASK = '***';
+
 function SecretControl({
   field,
   value,
@@ -789,7 +795,8 @@ function SecretControl({
           {...props}
           autoComplete="new-password"
           type={visible ? 'text' : 'password'}
-          value={scalarText(value)}
+          placeholder={value === SECRET_MASK ? t('secretKept') : undefined}
+          value={value === SECRET_MASK ? '' : scalarText(value)}
           onChange={(event) => onChange(parseScalar(field, event.target.value))}
         />
       )}

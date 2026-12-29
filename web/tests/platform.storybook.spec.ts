@@ -49,6 +49,10 @@ for (const theme of ['dark', 'light'])
         await page.getByRole('switch', { name: 'Override greeter.limits', exact: true }).click();
         const limits = page.getByRole('group', { name: 'greeter.limits', exact: true });
         await expect(limits.getByRole('textbox', { name: /Window/ })).toHaveValue('30s');
+        // A secret arrives masked: shown as saved, not as text to edit.
+        const token = limits.getByLabel(/^Token/).first();
+        await expect(token).toHaveValue('');
+        await expect(token).toHaveAttribute('placeholder', 'Saved, not shown');
         // Startup values are read-only, beside their declaration.
         const startup = page.getByRole('region', { name: 'Startup settings', exact: true });
         await expect(startup.getByText('greeter.port', { exact: true })).toBeVisible();

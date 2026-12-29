@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	sp "github.com/gopherex/schemapb/go/schemapb"
 
 	backplanev1 "github.com/backplane-labs/backplane/backplanepb/v1"
+	"github.com/backplane-labs/backplane/internal/config"
 	"github.com/backplane-labs/backplane/internal/registry"
 	sdkconfig "github.com/backplane-labs/backplane/pkg/backplane/config"
 )
@@ -26,6 +28,21 @@ func (*limits) SchemaField(f *sp.Schema_Field) error {
 	return nil
 }
 
+// gateway is one Live value holding secrets: one bound to the address it is
+// sent to, others in a map and in a list.
+type gateway struct {
+	Address string                      `json:"address,omitempty"`
+	Key     sdkconfig.Secret            `bound:"address"          json:"key,omitempty"`
+	DryRun  bool                        `json:"dry_run,omitempty"`
+	Headers map[string]sdkconfig.Secret `json:"headers,omitempty"`
+	Peers   []peer                      `json:"peers,omitempty"`
+}
+
+type peer struct {
+	Name  string           `json:"name"`
+	Token sdkconfig.Secret `json:"token"`
+}
+
 // testConfig is a service configuration as authors write it: the SDK
 // block, a secret with a constraint, static and Live fields of every
 // encoding kind.
@@ -39,13 +56,23 @@ type testConfig struct {
 	Timeout  sdkconfig.Live[time.Duration]   `json:"timeout"            schemapb:"default=5s"`
 	Tags     sdkconfig.Live[[]string]        `json:"tags,omitempty"`
 	Features sdkconfig.Live[map[string]bool] `json:"features,omitempty"`
+	Gateway  sdkconfig.Live[gateway]         `json:"gateway,omitempty"`
+}
+
+// boundTag is what the SDK makes of a bound tag.
+func boundTag(sf reflect.StructField, f *sp.Schema_Field) error {
+	if raw, ok := sf.Tag.Lookup("bound"); ok {
+		f.Annotations = map[string]*sp.Value{config.BoundAnnotation: sp.ListV(sp.StrV(raw))}
+	}
+
+	return nil
 }
 
 // testSchema is the schema the SDK reflects for testConfig.
 func testSchema(t *testing.T, service string) *sp.Schema {
 	t.Helper()
 
-	s, err := sp.ReflectType[testConfig](sp.ID(sp.Namespace(service), "config", sp.Ver(0, 0, 0)))
+	s, err := sp.ReflectType[testConfig](sp.ID(sp.Namespace(service), "config", sp.Ver(0, 0, 0)), sp.WithFieldTags(boundTag))
 	if err != nil {
 		t.Fatal(err)
 	}

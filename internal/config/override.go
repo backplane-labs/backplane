@@ -25,6 +25,10 @@ const (
 	CodeInvalidJSON = "INVALID_JSON"
 	CodeNull        = "NULL_VALUE"
 	CodeUndeclared  = "UNDECLARED"
+	// CodeStale: the change was made from a revision that is not current.
+	CodeStale = "STALE_REVISION"
+	// CodeSecretRequired: a secret left as it was cannot be kept.
+	CodeSecretRequired = "SECRET_REQUIRED"
 )
 
 // Violation is one reason an override is rejected: at a path, on an

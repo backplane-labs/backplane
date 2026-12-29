@@ -15,7 +15,7 @@ import {
 import { ConfigSource, InstancePhase } from '@backplane-labs/backplane-api/backplanepb/v1/instance_pb';
 import { CodeEditor, DiffViewer } from '@backplane-labs/backplane-editors';
 import { useClient, useSnapshotWatch } from '@backplane-labs/backplane-react';
-import { fieldSchema, nativeOf, SchemaFields } from '@backplane-labs/backplane-schema-forms';
+import { fieldSchema, nativeOf, SchemaFields, SECRET_MASK } from '@backplane-labs/backplane-schema-forms';
 import {
   Badge,
   Button,
@@ -262,7 +262,11 @@ function ConfigDraft({ config, mode }: { config: ServiceConfig; mode: 'dark' | '
                 onClick={() =>
                   void action.run(async (signal) => {
                     const response = await client.validateOverride(
-                      create(ValidateOverrideRequestSchema, { service: config.service, values }),
+                      create(ValidateOverrideRequestSchema, {
+                        service: config.service,
+                        values,
+                        baseRevision: baseline?.revision ?? 0n,
+                      }),
                       { signal },
                     );
                     if (!signal.aborted) setViolations(response.violations);
@@ -278,7 +282,12 @@ function ConfigDraft({ config, mode }: { config: ServiceConfig; mode: 'dark' | '
                 onClick={() =>
                   void action.run(async (signal) => {
                     const response = await client.saveRevision(
-                      create(SaveRevisionRequestSchema, { service: config.service, values, comment }),
+                      create(SaveRevisionRequestSchema, {
+                        service: config.service,
+                        values,
+                        comment,
+                        baseRevision: baseline?.revision ?? 0n,
+                      }),
                       { signal },
                     );
                     if (!signal.aborted) {
@@ -437,7 +446,12 @@ function ConfigDraft({ config, mode }: { config: ServiceConfig; mode: 'dark' | '
               description={text('rollbackHelp', { revision: selected.revision.toString() })}
               onConfirm={async (signal) => {
                 const response = await client.rollback(
-                  create(RollbackRequestSchema, { service: config.service, revision: selected.revision, comment }),
+                  create(RollbackRequestSchema, {
+                    service: config.service,
+                    revision: selected.revision,
+                    comment,
+                    baseRevision: config.current?.revision ?? 0n,
+                  }),
                   { signal },
                 );
                 if (!signal.aborted) {
@@ -695,6 +709,7 @@ function ValueEditor({
   mode: 'dark' | 'light';
   onChange: (value: string) => void;
 }) {
+  const text = usePlatformText();
   const parsed = parse(value);
   const nested = root && field ? fieldSchema(root, field, undefined) : undefined;
   switch (field?.kind.case) {
@@ -764,7 +779,8 @@ function ValueEditor({
           disabled={disabled}
           type={field.secret ? 'password' : 'text'}
           autoComplete="off"
-          value={typeof parsed === 'string' ? parsed : value}
+          placeholder={field.secret && parsed === SECRET_MASK ? text('secretKept') : undefined}
+          value={field.secret && parsed === SECRET_MASK ? '' : typeof parsed === 'string' ? parsed : value}
           onChange={(event) => onChange(JSON.stringify(event.target.value))}
         />
       );

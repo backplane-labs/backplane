@@ -118,6 +118,7 @@ export const platformEnglish = {
   diffAgainstDraft: 'Revision (left) against the current draft (right)',
   pendingApply: 'applied rev {{applied}}, waiting for rev {{current}}',
   secret: 'Secret',
+  secretKept: 'Saved, not shown',
   varies: 'differs between instances',
   effectiveValue: 'effective {{value}}',
   overridden: 'Overridden',

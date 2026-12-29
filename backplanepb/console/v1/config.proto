@@ -17,6 +17,12 @@ option go_package = "github.com/backplane-labs/backplane/backplanepb/console/v1;
 // value ("\"!\"", "5", "{\"max\":10}"). Only Live paths may be overridden;
 // a Live field is replaced whole. A path absent from the override takes
 // its value from the instance's own layers (defaults, file, env).
+//
+// Secrets never leave the server: every secret in an answer reads "***".
+// Sent back in an override, "***" at a secret keeps the value in force: the
+// one of the current revision, else the one of the instances' own layers
+// (the secret is then left out of the override). With neither the override
+// is rejected with SECRET_REQUIRED.
 service ConfigService {
   // GetConfig is the service's configuration: schema, Live paths, the
   // current revision and what every live instance runs with.
@@ -122,6 +128,8 @@ message ValidateOverrideRequest {
   string service = 1;
   // Live path -> JSON text of the value.
   map<string, string> values = 2;
+  // As in SaveRevisionRequest.
+  optional uint64 base_revision = 3;
 }
 
 message ValidateOverrideResponse {
@@ -139,7 +147,9 @@ message ConfigViolation {
   // malformed JSON) or no instance is live (validated on schema defaults).
   string instance = 2;
   // Machine code: schemapb's ErrorCode name, or NOT_LIVE, INVALID_JSON,
-  // NULL_VALUE.
+  // NULL_VALUE, UNDECLARED, STALE_REVISION (base_revision is not the
+  // current revision) or SECRET_REQUIRED (the secret must be entered: there
+  // is none to keep, or a field it is bound to changed).
   string code = 3;
   string message = 4;
 }
@@ -149,6 +159,10 @@ message SaveRevisionRequest {
   // Live path -> JSON text of the value; empty clears every override.
   map<string, string> values = 2;
   string comment = 3;
+  // The current revision the change was made from, 0 for none yet. When
+  // another one is current by now, nothing is saved: STALE_REVISION. Absent:
+  // not checked.
+  optional uint64 base_revision = 4;
 }
 
 message SaveRevisionResponse {
@@ -166,6 +180,8 @@ message RollbackRequest {
   // The revision whose values become the new revision.
   uint64 revision = 2;
   string comment = 3;
+  // As in SaveRevisionRequest: the current revision, not the restored one.
+  optional uint64 base_revision = 4;
 }
 
 message RollbackResponse {

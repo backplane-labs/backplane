@@ -4,6 +4,10 @@
 package configrt
 
 import (
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -21,6 +25,10 @@ const RevisionKey = "_revision"
 // LiveAnnotation marks a Live field in the configuration schema: the console
 // may change it and Consul KV overrides apply only to such fields.
 const LiveAnnotation = "backplane.live"
+
+// BoundAnnotation lists the sibling fields a secret is bound to: the server
+// refuses to change one of them unless the secret is entered again.
+const BoundAnnotation = "backplane.bound"
 
 // Source names carry their kind as a prefix; provenance maps back from it.
 const (
@@ -125,6 +133,75 @@ func WithoutSecretRequired(schema *sp.Schema) *sp.Schema {
 
 		return true
 	})
+
+	return out
+}
+
+// Errors of the `bound` tag.
+var (
+	errBoundPlain   = errors.New("bound: only a secret field is bound to others")
+	errBoundUnknown = errors.New("bound: no such field next to the secret")
+)
+
+// BoundTag reads the `bound` tag of a secret field: the names of the fields
+// next to it that say where the secret goes, comma-separated.
+func BoundTag(sf reflect.StructField, f *sp.Schema_Field) error {
+	raw, ok := sf.Tag.Lookup("bound")
+	if !ok {
+		return nil
+	}
+
+	var names []*sp.Value
+	for name := range strings.SplitSeq(raw, ",") {
+		names = append(names, sp.StrV(strings.TrimSpace(name)))
+	}
+
+	if f.Annotations == nil {
+		f.Annotations = map[string]*sp.Value{}
+	}
+
+	f.Annotations[BoundAnnotation] = sp.ListV(names...)
+
+	return nil
+}
+
+// CheckBound rejects bindings that would protect nothing: of a field that is
+// not secret, or to a field that does not exist.
+func CheckBound(schema *sp.Schema) error {
+	for _, f := range schema.GetFields() {
+		for _, name := range f.GetAnnotations()[BoundAnnotation].GetListValue().GetItems() {
+			if !f.GetSecret() {
+				return fmt.Errorf("%s: %w", f.GetName(), errBoundPlain)
+			}
+
+			target := name.GetStringValue()
+			if target == f.GetName() || !slices.ContainsFunc(schema.GetFields(), func(o *sp.Schema_Field) bool {
+				return o.GetName() == target
+			}) {
+				return fmt.Errorf("%s: %w: %q", f.GetName(), errBoundUnknown, target)
+			}
+		}
+
+		for _, nested := range nestedSchemas(f) {
+			if err := CheckBound(nested); err != nil {
+				return fmt.Errorf("%s: %w", f.GetName(), err)
+			}
+		}
+	}
+
+	return nil
+}
+
+func nestedSchemas(f *sp.Schema_Field) []*sp.Schema {
+	out := []*sp.Schema{f.GetObject().GetSchema(), f.GetMap().GetValueSchema()}
+
+	if v := f.GetMap().GetValueField(); v != nil {
+		out = append(out, nestedSchemas(v)...)
+	}
+
+	for _, item := range f.GetList().GetItems() {
+		out = append(out, nestedSchemas(item)...)
+	}
 
 	return out
 }

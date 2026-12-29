@@ -8,6 +8,8 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -203,6 +205,8 @@ func TestLiveCycle(t *testing.T) {
 	liveRepairs(t, client, cfg, name)
 	liveRollback(t, m, reg, client, cfg, name)
 	liveAPI(t, m, name)
+	liveSecrets(t, m, cfg, name)
+	liveBase(t, m, name)
 }
 
 // liveRejects: invalid overrides are not saved; violations name the path
@@ -212,12 +216,12 @@ func liveRejects(t *testing.T, m *config.Manager, name string) {
 
 	ctx := t.Context()
 
-	saved, err := m.Save(ctx, name, map[string]string{"limits.max": `200`, "static": `"y"`}, "bad")
+	saved, err := m.Save(ctx, config.Change{Service: name, Values: map[string]string{"limits.max": `200`, "static": `"y"`}, Comment: "bad"})
 	if err != nil || len(saved.Violations) == 0 || saved.Revision.Revision != 0 {
 		t.Fatalf("invalid save: %+v %v", saved, err)
 	}
 
-	saved, err = m.Save(ctx, name, map[string]string{"limits.min": `50`}, "rule")
+	saved, err = m.Save(ctx, config.Change{Service: name, Values: map[string]string{"limits.min": `50`}, Comment: "rule"})
 	if err != nil || !has(saved.Violations, name+"-1", "limits", "RULE_VIOLATED") {
 		t.Fatalf("rule: %+v %v", saved, err)
 	}
@@ -233,7 +237,7 @@ func liveSaves(t *testing.T, m *config.Manager, reg *registry.Registry, cfg test
 
 	ctx := t.Context()
 
-	saved, err := m.Save(ctx, name, map[string]string{"suffix": `"?"`}, "first")
+	saved, err := m.Save(ctx, config.Change{Service: name, Values: map[string]string{"suffix": `"?"`}, Comment: "first"})
 	if err != nil || len(saved.Violations) > 0 || saved.DeliveryErr != nil || saved.Revision.Revision != 1 ||
 		saved.Revision.Author != config.DefaultAuthor {
 		t.Fatalf("save: %+v %v", saved, err)
@@ -247,9 +251,9 @@ func liveSaves(t *testing.T, m *config.Manager, reg *registry.Registry, cfg test
 	})
 
 	// Several kinds at once.
-	saved, err = m.Save(ctx, name, map[string]string{
+	saved, err = m.Save(ctx, config.Change{Service: name, Values: map[string]string{
 		"suffix": `"!!"`, "limits.max": `20`, "timeout": `"2s"`, "tags": `["a","b"]`,
-	}, "second")
+	}, Comment: "second"})
 	if err != nil || len(saved.Violations) > 0 || saved.Revision.Revision != 2 {
 		t.Fatalf("save 2: %+v %v", saved, err)
 	}
@@ -303,7 +307,7 @@ func liveRollback(
 ) {
 	t.Helper()
 
-	saved, err := m.Rollback(t.Context(), name, 1, "back")
+	saved, err := m.Rollback(t.Context(), name, 1, "back", nil)
 	if err != nil || saved.Revision.Revision != 3 || saved.Revision.RollbackOf != 1 ||
 		string(saved.Revision.Values["suffix"]) != `"?"` || len(saved.Revision.Values) != 1 {
 		t.Fatalf("rollback: %+v %v", saved, err)
@@ -314,7 +318,7 @@ func liveRollback(
 			state(reg, name).GetConfigRevision() == 3 && kvValue(client, name, "limits/max") == ""
 	})
 
-	if _, err := m.Rollback(t.Context(), name, 99, ""); err == nil {
+	if _, err := m.Rollback(t.Context(), name, 99, "", nil); err == nil {
 		t.Fatal("rollback to a missing revision")
 	}
 }
@@ -374,6 +378,135 @@ func liveAPI(t *testing.T, m *config.Manager, name string) {
 	if err != nil || res.GetRevision() != nil || len(res.GetViolations()) != 1 {
 		t.Fatalf("save rejected: %v %v", res, err)
 	}
+}
+
+// liveSecrets: the API never answers a secret, a masked one is kept, and a
+// new address needs it entered again, on every way of saving.
+func liveSecrets(t *testing.T, m *config.Manager, cfg testConfig, name string) {
+	t.Helper()
+
+	srv, ctx := m.API(), t.Context()
+	save := func(gateway string) *consolev1.SaveRevisionResponse {
+		t.Helper()
+
+		res, err := srv.SaveRevision(ctx, &consolev1.SaveRevisionRequest{Service: name, Values: map[string]string{"gateway": gateway}})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return res
+	}
+
+	first := save(`{"address":"a","key":"k"}`).GetRevision()
+	if first.GetValues()["gateway"] != `{"address":"a","key":"***"}` {
+		t.Fatalf("answered: %v", first)
+	}
+
+	kept := save(`{"address":"a","dry_run":true,"key":"***"}`)
+	if kept.GetRevision() == nil {
+		t.Fatalf("kept: %v", kept)
+	}
+
+	eventually(t, "kept secret applied", func() bool {
+		g := cfg.Gateway.Get()
+
+		return g.DryRun && g.Address == "a" && g.Key.Reveal() == "k"
+	})
+
+	moved := map[string]string{"gateway": `{"address":"b","key":"***"}`}
+
+	checked, err := srv.ValidateOverride(ctx, &consolev1.ValidateOverrideRequest{Service: name, Values: moved})
+	if err != nil || len(checked.GetViolations()) != 1 || checked.GetViolations()[0].GetCode() != config.CodeSecretRequired {
+		t.Fatalf("validate: %v %v", checked, err)
+	}
+
+	if res := save(moved["gateway"]); res.GetRevision() != nil || len(res.GetViolations()) != 1 {
+		t.Fatalf("moved: %v", res)
+	}
+
+	if res := save(`{"address":"b","key":"n"}`); res.GetRevision() == nil {
+		t.Fatalf("entered again: %v", res)
+	}
+
+	back, err := srv.Rollback(ctx, &consolev1.RollbackRequest{Service: name, Revision: first.GetRevision()})
+	if err != nil || back.GetRevision().GetValues()["gateway"] != `{"address":"a","key":"***"}` {
+		t.Fatalf("rollback: %v %v", back, err)
+	}
+
+	eventually(t, "rollback restores the pair", func() bool {
+		g := cfg.Gateway.Get()
+
+		return g.Address == "a" && g.Key.Reveal() == "k"
+	})
+
+	page, err := srv.ListRevisions(ctx, &consolev1.ListRevisionsRequest{Service: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, rev := range page.GetRevisions() {
+		if v, ok := rev.GetValues()["gateway"]; ok && !strings.Contains(v, `"key":"***"`) {
+			t.Fatalf("history shows a secret: %s", v)
+		}
+	}
+}
+
+// liveBase: of the saves made from one revision exactly one wins; without a
+// base every save lands.
+func liveBase(t *testing.T, m *config.Manager, name string) {
+	t.Helper()
+
+	cur, _, err := m.Current(t.Context(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	base := uint64(cur.Revision)
+	values := map[string]string{"suffix": `"."`}
+
+	const writers = 5
+
+	if n := countSaved(t, m, writers, config.Change{Service: name, Values: values, Base: &base}); n != 1 {
+		t.Fatalf("%d saves from revision %d", n, base)
+	}
+
+	if n := countSaved(t, m, writers, config.Change{Service: name, Values: values}); n != writers {
+		t.Fatalf("%d of %d saves without a base", n, writers)
+	}
+
+	old, err := m.Rollback(t.Context(), name, 1, "", &base)
+	if err != nil || !has(old.Violations, "", "", config.CodeStale) {
+		t.Fatalf("stale rollback: %+v %v", old, err)
+	}
+
+	stale, err := m.Validate(t.Context(), config.Change{Service: name, Values: values, Base: &base})
+	if err != nil || !has(stale, "", "", config.CodeStale) {
+		t.Fatalf("stale validate: %v %v", stale, err)
+	}
+}
+
+func countSaved(t *testing.T, m *config.Manager, writers int, c config.Change) int {
+	t.Helper()
+
+	var (
+		wg sync.WaitGroup
+		n  atomic.Int64
+	)
+
+	for range writers {
+		wg.Go(func() {
+			saved, err := m.Save(t.Context(), c)
+			if err != nil {
+				t.Errorf("save: %v", err)
+			} else if len(saved.Violations) == 0 {
+				n.Add(1)
+			}
+		})
+	}
+
+	wg.Wait()
+
+	return int(n.Load())
 }
 
 // replica is one more backplane over the same store, reading src.
@@ -450,12 +583,12 @@ func TestLiveReplicas(t *testing.T) {
 	}
 
 	// No live instance: validated on the schema defaults.
-	saved, err := one.Save(t.Context(), name, map[string]string{"limits.max": `0`}, "")
+	saved, err := one.Save(t.Context(), config.Change{Service: name, Values: map[string]string{"limits.max": `0`}, Comment: ""})
 	if err != nil || len(saved.Violations) != 1 || saved.Violations[0].Instance != "" {
 		t.Fatalf("defaults: %+v %v", saved, err)
 	}
 
-	saved, err = one.Save(t.Context(), name, map[string]string{"suffix": `"?"`}, "from one")
+	saved, err = one.Save(t.Context(), config.Change{Service: name, Values: map[string]string{"suffix": `"?"`}, Comment: "from one"})
 	if err != nil || saved.Revision.Revision != 1 {
 		t.Fatalf("save: %+v %v", saved, err)
 	}

@@ -239,9 +239,13 @@ func reflectSchema[T any](service string) (*sp.Schema, error) {
 		ver = sp.Ver(0, 0, 0)
 	}
 
-	schema, err := sp.ReflectType[T](sp.ID(sp.Namespace(service), "config", ver))
+	schema, err := sp.ReflectType[T](sp.ID(sp.Namespace(service), "config", ver), sp.WithFieldTags(configrt.BoundTag))
 	if err != nil {
 		return nil, fmt.Errorf("config: reflect: %w", err)
+	}
+
+	if err := configrt.CheckBound(schema); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
 	}
 
 	return schema, nil

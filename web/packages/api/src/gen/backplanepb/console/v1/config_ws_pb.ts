@@ -78,6 +78,12 @@ const ConfigService_WatchConfig: MethodInfo<WatchConfigRequest, WatchConfigRespo
  * a Live field is replaced whole. A path absent from the override takes
  * its value from the instance's own layers (defaults, file, env).
  *
+ * Secrets never leave the server: every secret in an answer reads "***".
+ * Sent back in an override, "***" at a secret keeps the value in force: the
+ * one of the current revision, else the one of the instances' own layers
+ * (the secret is then left out of the override). With neither the override
+ * is rejected with SECRET_REQUIRED.
+ *
  * @generated from service backplane.console.v1.ConfigService
  */
 export class ConfigServiceClient {

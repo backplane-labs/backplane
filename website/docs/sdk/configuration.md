@@ -112,6 +112,23 @@ A server can save a schema-valid revision that an instance rejects with its cust
 
 ## Secrets
 
+Bind a live secret to the fields that say where it goes. Whoever changes one of
+them has to enter the secret again, so a stored key cannot be redirected to
+another host:
+
+```go
+type Gateway struct {
+    Address string        `json:"address,omitempty"`
+    Key     config.Secret `bound:"address" json:"key,omitempty"`
+}
+```
+
+`bound` takes names from the `json` tags of the same struct, comma-separated.
+The platform server checks it on every way of saving and answers
+`SECRET_REQUIRED`; `Validate` cannot do this, it runs on the instance after the
+revision is saved and does not see the previous value. A binding of a field that
+is not secret, or to a field that does not exist, fails the start.
+
 Use secret annotations and deployment secret injection. Do not copy a masked value back as if it were the secret. Keep startup-only secrets outside the operator's live-edit surface. Custom validation errors and watch logs must not disclose values merely because the schema masks them elsewhere.
 
 A `secret` mark masks a value in the console, and the direct runtime records

@@ -91,7 +91,7 @@ func (a API) ListRevisions(
 	}
 
 	for _, r := range revs {
-		out.Revisions = append(out.Revisions, revisionPB(r))
+		out.Revisions = append(out.Revisions, a.m.revisionPB(r))
 	}
 
 	return out, nil
@@ -99,13 +99,13 @@ func (a API) ListRevisions(
 
 // ValidateOverride implements ConfigService.
 func (a API) ValidateOverride(
-	_ context.Context, req *consolev1.ValidateOverrideRequest,
+	ctx context.Context, req *consolev1.ValidateOverrideRequest,
 ) (*consolev1.ValidateOverrideResponse, error) {
 	if req.GetService() == "" {
 		return nil, invalid("service is required")
 	}
 
-	v, err := a.m.Validate(req.GetService(), req.GetValues())
+	v, err := a.m.Validate(ctx, Change{Service: req.GetService(), Values: req.GetValues(), Base: req.BaseRevision})
 	if err != nil {
 		return nil, a.status(err)
 	}
@@ -121,14 +121,16 @@ func (a API) SaveRevision(
 		return nil, invalid("service is required")
 	}
 
-	saved, err := a.m.Save(ctx, req.GetService(), req.GetValues(), req.GetComment())
+	saved, err := a.m.Save(ctx, Change{
+		Service: req.GetService(), Values: req.GetValues(), Comment: req.GetComment(), Base: req.BaseRevision,
+	})
 	if err != nil {
 		return nil, a.status(err)
 	}
 
 	out := &consolev1.SaveRevisionResponse{Violations: violationsPB(saved.Violations)}
 	if saved.Violations == nil {
-		out.Revision = revisionPB(saved.Revision)
+		out.Revision = a.m.revisionPB(saved.Revision)
 	}
 
 	if saved.DeliveryErr != nil {
@@ -146,14 +148,14 @@ func (a API) Rollback(ctx context.Context, req *consolev1.RollbackRequest) (*con
 
 	revision := int64(min(req.GetRevision(), math.MaxInt64)) // bounded
 
-	saved, err := a.m.Rollback(ctx, req.GetService(), revision, req.GetComment())
+	saved, err := a.m.Rollback(ctx, req.GetService(), revision, req.GetComment(), req.BaseRevision)
 	if err != nil {
 		return nil, a.status(err)
 	}
 
 	out := &consolev1.RollbackResponse{Violations: violationsPB(saved.Violations)}
 	if saved.Violations == nil {
-		out.Revision = revisionPB(saved.Revision)
+		out.Revision = a.m.revisionPB(saved.Revision)
 	}
 
 	if saved.DeliveryErr != nil {
@@ -259,7 +261,7 @@ func (m *Manager) View(ctx context.Context, service string) (*consolev1.ServiceC
 	}
 
 	if has {
-		out.Current = revisionPB(cur)
+		out.Current = m.revisionPB(cur)
 	}
 
 	for _, in := range svc.Instances {
@@ -335,18 +337,15 @@ func lookup(m map[string]any, path []string) (any, bool) {
 	return cur, true
 }
 
-func revisionPB(r Revision) *consolev1.Revision {
-	out := &consolev1.Revision{
+// revisionPB is a revision as it leaves the server, its secrets masked.
+func (m *Manager) revisionPB(r Revision) *consolev1.Revision {
+	svc := m.src.Current().Services[r.Service]
+
+	return &consolev1.Revision{
 		Service: r.Service, Revision: uint64(max(r.Revision, 0)), Author: r.Author, Comment: r.Comment,
 		CreatedAt: timestamppb.New(r.CreatedAt), RollbackOf: uint64(max(r.RollbackOf, 0)),
-		Values: make(map[string]string, len(r.Values)),
+		Values: conceal(svc.Latest().GetConfig(), r.Values),
 	}
-
-	for p, v := range r.Values {
-		out.Values[p] = string(v)
-	}
-
-	return out
 }
 
 func violationsPB(vs []Violation) []*consolev1.ConfigViolation {

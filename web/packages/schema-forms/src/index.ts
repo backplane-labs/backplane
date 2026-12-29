@@ -5,6 +5,7 @@ export {
   type SchemaFormConfirm,
   type SchemaFormProps,
   SchemaValuesPreview,
+  SECRET_MASK,
 } from './form.js';
 export { schemaFormsEnglish } from './locales.js';
 export {

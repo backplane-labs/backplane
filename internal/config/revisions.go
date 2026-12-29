@@ -28,6 +28,8 @@ var (
 	ErrNoManifest   = errors.New("config: the service has no manifest")
 	ErrNoRevision   = errors.New("config: no such revision")
 	errSyncAttempts = errors.New("config: consul kv kept changing")
+	// errMoved: another save took the revision a save was checked against.
+	errMoved = errors.New("config: the current revision changed")
 )
 
 const (
@@ -169,30 +171,66 @@ func (m *Manager) service(name string) (registry.Service, error) {
 	return svc, nil
 }
 
-// Validate checks an override (Live path -> JSON text) without saving it.
-func (m *Manager) Validate(service string, values map[string]string) ([]Violation, error) {
-	_, violations, err := m.check(service, values)
+// Change is a new override of a service.
+type Change struct {
+	Service string
+	// Values: Live path -> JSON text; Mask at a secret keeps the one in force.
+	Values  map[string]string
+	Comment string
+	// Base is the revision the change was made from (0: none yet): the
+	// change is rejected when another one is current. Nil: not checked.
+	Base *uint64
 
-	return violations, err
+	rollbackOf int64
 }
 
-func (m *Manager) check(service string, values map[string]string) (override, []Violation, error) {
-	svc, err := m.service(service)
+// checked is a change against the current revision it was checked with.
+type checked struct {
+	override   override
+	violations []Violation
+	current    int64
+}
+
+// Validate checks a change without saving it.
+func (m *Manager) Validate(ctx context.Context, c Change) ([]Violation, error) {
+	res, err := m.check(ctx, c)
+
+	return res.violations, err
+}
+
+func (m *Manager) check(ctx context.Context, c Change) (checked, error) {
+	svc, err := m.service(c.Service)
 	if err != nil {
-		return override{}, nil, err
+		return checked{}, err
 	}
 
-	return m.engines.check(svc, values)
+	cur, _, err := m.Current(ctx, c.Service)
+	if err != nil {
+		return checked{}, err
+	}
+
+	out := checked{current: cur.Revision}
+
+	if c.Base != nil && *c.Base != uint64(max(cur.Revision, 0)) {
+		out.violations = []Violation{{
+			Code: CodeStale,
+			Message: fmt.Sprintf(
+				"changed from revision %d, but %d is current: load it and repeat the change", *c.Base, cur.Revision),
+		}}
+
+		return out, nil
+	}
+
+	out.override, out.violations, err = m.engines.check(svc, c.Values, cur.Values)
+
+	return out, err
 }
 
-// Save validates the override and saves it as the service's next
-// revision, then delivers it to Consul KV. Rejected: nothing is saved.
-func (m *Manager) Save(ctx context.Context, service string, values map[string]string, comment string) (Saved, error) {
-	return m.save(ctx, service, values, comment, 0)
-}
-
-// Rollback saves the values of an older revision as the next one.
-func (m *Manager) Rollback(ctx context.Context, service string, revision int64, comment string) (Saved, error) {
+// Rollback saves the values of an older revision as the next one; base is
+// Change.Base.
+func (m *Manager) Rollback(
+	ctx context.Context, service string, revision int64, comment string, base *uint64,
+) (Saved, error) {
 	old, err := m.Get(ctx, service, revision)
 	if err != nil {
 		return Saved{}, err
@@ -203,44 +241,60 @@ func (m *Manager) Rollback(ctx context.Context, service string, revision int64, 
 		values[p] = string(v)
 	}
 
-	return m.save(ctx, service, values, comment, revision)
+	return m.Save(ctx, Change{Service: service, Values: values, Comment: comment, Base: base, rollbackOf: revision})
 }
 
-func (m *Manager) save(
-	ctx context.Context, service string, values map[string]string, comment string, rollbackOf int64,
-) (Saved, error) {
-	o, violations, err := m.check(service, values)
-	if err != nil {
-		return Saved{}, err
-	}
-
+// Save validates the change and saves it as the service's next revision,
+// then delivers it to Consul KV. Rejected: nothing is saved.
+func (m *Manager) Save(ctx context.Context, c Change) (Saved, error) {
 	author := m.author(ctx)
 
-	if len(violations) > 0 {
-		m.metrics.revision(ctx, "rejected")
-		m.Log().Info("config override rejected", xlog.String("svc", service), xlog.String("author", author),
-			xlog.Int("violations", len(violations)), xlog.String("first", violations[0].String()))
+	for {
+		res, err := m.check(ctx, c)
+		if err != nil {
+			return Saved{}, err
+		}
 
-		return Saved{Violations: violations}, nil
+		if len(res.violations) > 0 {
+			return m.rejected(ctx, c.Service, author, res.violations), nil
+		}
+
+		// Lost to a concurrent save: check again, against what it saved.
+		rev, err := m.insert(ctx, c, res, author)
+		if errors.Is(err, errMoved) {
+			continue
+		}
+
+		if err != nil {
+			return Saved{}, err
+		}
+
+		return m.deliver(ctx, rev), nil
 	}
+}
 
-	rev, err := m.insert(ctx, service, o, author, comment, rollbackOf)
-	if err != nil {
-		return Saved{}, err
-	}
+func (m *Manager) rejected(ctx context.Context, service, author string, violations []Violation) Saved {
+	m.metrics.revision(ctx, "rejected")
+	m.Log().Info("config override rejected", xlog.String("svc", service), xlog.String("author", author),
+		xlog.Int("violations", len(violations)), xlog.String("first", violations[0].String()))
 
+	return Saved{Violations: violations}
+}
+
+// deliver reports a saved revision and writes it to Consul KV.
+func (m *Manager) deliver(ctx context.Context, rev Revision) Saved {
 	m.metrics.revision(ctx, "saved")
-	m.Log().Info("config revision saved", xlog.String("svc", service), xlog.Int64("revision", rev.Revision),
-		xlog.String("author", author), xlog.Int("paths", len(rev.Values)), xlog.Int64("rollback_of", rollbackOf))
+	m.Log().Info("config revision saved", xlog.String("svc", rev.Service), xlog.Int64("revision", rev.Revision),
+		xlog.String("author", rev.Author), xlog.Int("paths", len(rev.Values)), xlog.Int64("rollback_of", rev.RollbackOf))
 
 	out := Saved{Revision: rev}
 
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deliveryDeadline)
 	defer cancel()
 
-	if err := m.Sync(dctx, service); err != nil {
+	if err := m.Sync(dctx, rev.Service); err != nil {
 		m.metrics.failure(ctx)
-		m.Log().Warn("config revision saved, delivery to consul pending", xlog.String("svc", service),
+		m.Log().Warn("config revision saved, delivery to consul pending", xlog.String("svc", rev.Service),
 			xlog.Int64("revision", rev.Revision), xlog.Err(err))
 
 		out.DeliveryErr = err
@@ -248,14 +302,15 @@ func (m *Manager) save(
 
 	m.changes.notify()
 
-	return out, nil
+	return out
 }
 
 // insert stores the next revision and makes it current, in one
-// serializable transaction (concurrent saves of a service retry).
-func (m *Manager) insert(
-	ctx context.Context, service string, o override, author, comment string, rollbackOf int64,
-) (Revision, error) {
+// serializable transaction (concurrent saves of a service retry); errMoved
+// when the change was checked against a revision no longer current.
+func (m *Manager) insert(ctx context.Context, c Change, res checked, author string) (Revision, error) {
+	service, o := c.Service, res.override
+
 	values, err := json.Marshal(o.values)
 	if err != nil {
 		return Revision{}, fmt.Errorf("config: encode: %w", err)
@@ -267,8 +322,8 @@ func (m *Manager) insert(
 	}
 
 	var rollback *int64
-	if rollbackOf > 0 {
-		rollback = &rollbackOf
+	if c.rollbackOf > 0 {
+		rollback = &c.rollbackOf
 	}
 
 	st := m.store.Get()
@@ -281,9 +336,13 @@ func (m *Manager) insert(
 			return fmt.Errorf("next revision: %w", err)
 		}
 
+		if next.Revision != res.current+1 {
+			return errMoved
+		}
+
 		saved, err = st.Q.InsertConfigRevision(ctx, db.InsertConfigRevisionParams{
 			Service: service, Revision: next.Revision, Overrides: values, Kv: kv,
-			Author: author, Comment: comment, RollbackOf: rollback,
+			Author: author, Comment: c.Comment, RollbackOf: rollback,
 		})
 		if err != nil {
 			return fmt.Errorf("insert revision: %w", err)
@@ -295,12 +354,12 @@ func (m *Manager) insert(
 		}
 
 		action := "config.save"
-		if rollbackOf > 0 {
+		if c.rollbackOf > 0 {
 			action = "config.rollback"
 		}
 
 		return st.AuditControl(ctx, author, action, service, service, store.AuditDetail{
-			Revision: next.Revision, RollbackOf: rollbackOf, Keys: slices.Sorted(maps.Keys(o.values)),
+			Revision: next.Revision, RollbackOf: c.rollbackOf, Keys: slices.Sorted(maps.Keys(o.values)),
 		})
 	})
 	if err != nil {
