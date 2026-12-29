@@ -75,6 +75,11 @@ type Settings struct {
 	// Origins allowed to open /ws and to log in (scheme://host[:port]);
 	// empty: the request's own host.
 	Origins []string
+	// ContentOrigins (scheme://host[:port]) module pages may load pictures
+	// and media from and send requests to, besides the console's own.
+	ContentOrigins []string
+	// HTTPSImages lets module pages show pictures from any https address.
+	HTTPSImages bool
 	// TrustedProxies whose X-Forwarded-For names the client (addresses,
 	// CIDRs): deployment-owned proxy addresses.
 	TrustedProxies []string

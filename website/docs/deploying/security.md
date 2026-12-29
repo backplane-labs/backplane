@@ -18,6 +18,18 @@ Use HTTPS. Keep the Secure cookie default and preserve WebSocket upgrades throug
 
 PostgreSQL-backed login protection coordinates attempts across replicas. An unavailable protection backend must not turn into unrestricted login. Operators can inspect/revoke sessions; changing connection state must clear data from a replaced session in the UI.
 
+### Content from other origins
+
+The console's Content-Security-Policy keeps module pages on the console's own origin. When a module uploads to or shows files from another one, such as object storage behind signed links, name it exactly:
+
+```sh
+BACKPLANE_CONSOLE_CONTENT_ORIGINS='["https://files.example.com"]'
+```
+
+Module pages can then send requests to that origin and load pictures and media from it; scripts, styles and fonts stay on the console's origin. The other origin must allow the console's origin with CORS headers for requests such as an upload. A wildcard, a path or a bare scheme fails the start.
+
+`BACKPLANE_CONSOLE_HTTPS_IMAGES=true` lets module pages show pictures from any `https` address. Each picture tells its host the operator's IP address, so enable it only when the addresses cannot be listed.
+
 ## Internal services
 
 Protect platform ports and set installation secrets. Rotation supports previous secrets where documented; keep the overlap bounded operationally. A reachable private port without a configured authentication boundary is not safe merely because its route is called internal: serve APIs only services call with [`api.MTLS()`](../sdk/apis.md#calls-between-services-mutual-tls), put the platform ports under mutual TLS with [`BACKPLANE_MESH_PLATFORM=mtls`](../sdk/apis.md#the-platform-port) so the internal secret no longer crosses the network in clear text, and protect certificate issuance with Consul ACLs (a token with `service:write` on a service can get its certificate).

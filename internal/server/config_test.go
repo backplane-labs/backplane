@@ -24,6 +24,8 @@ func TestConfigFromEnv(t *testing.T) {
 	t.Setenv("BACKPLANE_CONSUL_ADDR", "consul:8500")
 	t.Setenv("BACKPLANE_ADMIN_TOKEN", "admin-token-0123456789")
 	t.Setenv("BACKPLANE_CONSOLE_ORIGINS", `["https://console.example.com"]`)
+	t.Setenv("BACKPLANE_CONSOLE_CONTENT_ORIGINS", `["https://files.example.com"]`)
+	t.Setenv("BACKPLANE_CONSOLE_HTTPS_IMAGES", "true")
 	t.Setenv("BACKPLANE_CONSOLE_TRUSTED_PROXIES", `["10.0.0.0/8","192.168.1.1"]`)
 	t.Setenv("BACKPLANE_OBS_METRICS_URL", "http://grafana:3000")
 	t.Setenv("BACKPLANE_OTLP_URL", "http://collector:4318")
@@ -39,6 +41,7 @@ func TestConfigFromEnv(t *testing.T) {
 	if cfg.PG.DSN.Reveal() != "postgres://pg/backplane" || cfg.Consul.Addr != "consul:8500" ||
 		cfg.AdminToken.Reveal() != "admin-token-0123456789" ||
 		len(cfg.Console.Origins) != 1 || len(cfg.Console.TrustedProxies) != 2 ||
+		len(cfg.Console.ContentOrigins) != 1 || !cfg.Console.HTTPSImages ||
 		cfg.Obs.MetricsURL != "http://grafana:3000" {
 		t.Fatalf("env: %+v", cfg)
 	}
@@ -93,6 +96,42 @@ func TestConfigNoAdminToken(t *testing.T) {
 
 	if !errors.Is(err, server.ErrNoAdminToken) || !strings.Contains(err.Error(), "BACKPLANE_ADMIN_TOKEN") {
 		t.Fatalf("want %v, got %v", server.ErrNoAdminToken, err)
+	}
+}
+
+// A content origin becomes a part of the console's Content-Security-Policy:
+// only an exact origin may pass, nothing that widens or splits a directive.
+func TestValidateContentOrigins(t *testing.T) {
+	t.Parallel()
+
+	check := func(origin string) error {
+		return server.Config{Console: server.Console{ContentOrigins: []string{origin}}}.Validate()
+	}
+
+	for _, origin := range []string{"https://files.example.com", "http://127.0.0.1:9000", "https://minio:9000"} {
+		t.Run("valid "+origin, func(t *testing.T) {
+			t.Parallel()
+
+			if err := check(origin); errors.Is(err, server.ErrContentOrigin) {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	for _, origin := range []string{
+		"", "*", "https:", "https://", "files.example.com", "ftp://files.example.com", "https://*.example.com",
+		"https://files.example.com/", "https://files.example.com/path", "https://files.example.com?x",
+		"https://user@files.example.com", "https://files.example.com:0", "https://files.example.com:65536",
+		"https://files.example.com; script-src *", "https://files.example.com;script-src", "https://a.example,b",
+		"https://files.example.com\n", "https://files.example.com 'unsafe-inline'",
+	} {
+		t.Run("invalid "+origin, func(t *testing.T) {
+			t.Parallel()
+
+			if err := check(origin); !errors.Is(err, server.ErrContentOrigin) {
+				t.Fatalf("want %v, got %v", server.ErrContentOrigin, err)
+			}
+		})
 	}
 }
 

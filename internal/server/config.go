@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -97,6 +98,11 @@ type Console struct {
 	// Origins allowed to open /ws (https://console.example.com); empty:
 	// the console's own host.
 	Origins []string `json:"origins,omitempty"`
+	// ContentOrigins module pages may load pictures and media from and send
+	// requests to (https://files.example.com), besides the console's own.
+	ContentOrigins []string `json:"content_origins,omitempty"`
+	// HTTPSImages lets module pages show pictures from any https address.
+	HTTPSImages bool `json:"https_images" schemapb:"default=false"`
 	// Proxies whose X-Forwarded-For is trusted: addresses or CIDRs.
 	TrustedProxies []string `json:"trusted_proxies,omitempty"`
 	// InsecureCookie drops Secure from the session cookie (and HSTS):
@@ -109,21 +115,23 @@ func (c Config) consoleSettings() console.Settings {
 	return console.Settings{
 		Listen: c.Console.Listen, Prefix: c.Console.Prefix,
 		Origins: c.Console.Origins, TrustedProxies: c.Console.TrustedProxies, InsecureCookie: c.Console.InsecureCookie,
+		ContentOrigins: c.Console.ContentOrigins, HTTPSImages: c.Console.HTTPSImages,
 		AdminToken: c.AdminToken, InternalSecret: c.InternalSecret,
 	}
 }
 
 // Errors of Validate.
 var (
-	ErrNoPG         = errors.New("pg.dsn is required (BACKPLANE_PG_DSN)")
-	ErrNoConsul     = errors.New("backplane.consul.addr is required (BACKPLANE_CONSUL_ADDR)")
-	ErrAddr         = errors.New("want host:port with a port in 1..65535")
-	ErrPortTaken    = errors.New("port is used twice")
-	ErrPrefix       = errors.New("console.prefix: want /path without a trailing slash")
-	ErrOrigin       = errors.New("console.origins: want scheme://host[:port]")
-	ErrProxy        = errors.New("console.trusted_proxies: want an address or CIDR")
-	ErrURL          = obs.ErrURL
-	ErrNoAdminToken = errors.New("admin_token is required (BACKPLANE_ADMIN_TOKEN): " +
+	ErrNoPG          = errors.New("pg.dsn is required (BACKPLANE_PG_DSN)")
+	ErrNoConsul      = errors.New("backplane.consul.addr is required (BACKPLANE_CONSUL_ADDR)")
+	ErrAddr          = errors.New("want host:port with a port in 1..65535")
+	ErrPortTaken     = errors.New("port is used twice")
+	ErrPrefix        = errors.New("console.prefix: want /path without a trailing slash")
+	ErrOrigin        = errors.New("console.origins: want scheme://host[:port]")
+	ErrContentOrigin = errors.New("console.content_origins: want an exact scheme://host[:port]")
+	ErrProxy         = errors.New("console.trusted_proxies: want an address or CIDR")
+	ErrURL           = obs.ErrURL
+	ErrNoAdminToken  = errors.New("admin_token is required (BACKPLANE_ADMIN_TOKEN): " +
 		"the console's login secret, set in the deployment")
 	ErrShortAdminToken = fmt.Errorf("want at least %d characters", console.MinAdminTokenLen)
 )
@@ -211,6 +219,12 @@ func (c Console) validate() []error {
 		}
 	}
 
+	for _, o := range c.ContentOrigins {
+		if !contentOrigin(o) {
+			errs = append(errs, fmt.Errorf("%q: %w", o, ErrContentOrigin))
+		}
+	}
+
 	for _, p := range c.TrustedProxies {
 		if _, err := netip.ParsePrefix(p); err == nil {
 			continue
@@ -237,6 +251,26 @@ func listenPort(addr string) (int, error) {
 	}
 
 	return port, nil
+}
+
+// contentHost is a host name or an IPv4 address: url.Parse also accepts
+// characters that widen or split a Content-Security-Policy directive.
+var contentHost = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
+
+// contentOrigin: s is exactly scheme://host[:port].
+func contentOrigin(s string) bool {
+	parsed, err := url.Parse(s)
+	if err != nil || !httpURL(s) || s != parsed.Scheme+"://"+parsed.Host || !contentHost.MatchString(parsed.Hostname()) {
+		return false
+	}
+
+	if parsed.Host == parsed.Hostname() {
+		return true
+	}
+
+	_, err = listenPort(parsed.Host)
+
+	return err == nil
 }
 
 func httpURL(s string) bool {

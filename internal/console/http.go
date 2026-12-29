@@ -24,8 +24,9 @@ const (
 	// maxLoginBody bounds the login request.
 	maxLoginBody = 4 << 10
 
+	// contentSecurityPolicy without the deployment's content sources, see policy.
 	contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
+		"img-src 'self' data:; media-src 'self'; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
 		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	hsts = "max-age=31536000"
 )
@@ -71,7 +72,7 @@ func (c *Console) routes(ws http.Handler, shell fs.FS, telemetry, sessionTelemet
 
 	mux.Handle("GET /", shellHandler(shell))
 
-	h := secure(mux, !c.settings.InsecureCookie)
+	h := secure(mux, policy(c.settings.ContentOrigins, c.settings.HTTPSImages), !c.settings.InsecureCookie)
 	if c.base != "" {
 		return http.StripPrefix(c.base, h)
 	}
@@ -79,12 +80,32 @@ func (c *Console) routes(ws http.Handler, shell fs.FS, telemetry, sessionTelemet
 	return h
 }
 
+// policy is the console's Content-Security-Policy: requests, pictures and
+// media also reach origins, pictures any https address with httpsImages.
+// Scripts and everything else stay on the console's own origin.
+func policy(origins []string, httpsImages bool) string {
+	images := origins
+	if httpsImages {
+		images = append(slices.Clone(origins), "https:")
+	}
+
+	extra := map[string][]string{"connect-src": origins, "media-src": origins, "img-src": images}
+
+	directives := strings.Split(contentSecurityPolicy, "; ")
+	for i, directive := range directives {
+		name, _, _ := strings.Cut(directive, " ")
+		directives[i] = strings.Join(append([]string{directive}, extra[name]...), " ")
+	}
+
+	return strings.Join(directives, "; ")
+}
+
 // secure sets the security headers of every response (§13: CSP without
 // inline scripts).
-func secure(next http.Handler, tls bool) http.Handler {
+func secure(next http.Handler, csp string, tls bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")

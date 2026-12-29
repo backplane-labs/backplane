@@ -115,6 +115,8 @@ control-plane listener. Production exposure and upstream discovery belong to the
 | `BACKPLANE_CONSUL_ADDR` | — | **required** for backplane (optional for services): the registry follows the catalog and `backplane/services/` |
 | `BACKPLANE_CONSOLE_LISTEN` | `:8081` | console HTTP (`/`, `/ws`, `/auth`, `/plugins`), directly or behind a deployment-owned proxy |
 | `BACKPLANE_CONSOLE_ORIGINS` | the request's own host | origins (`scheme://host[:port]`, exact) allowed to open `/ws` and to log in, JSON list |
+| `BACKPLANE_CONSOLE_CONTENT_ORIGINS` | — | origins (`scheme://host[:port]`, exact, no wildcards) module pages may send requests to and load pictures and media from, JSON list; added to `connect-src`, `img-src` and `media-src` of the console's CSP |
+| `BACKPLANE_CONSOLE_HTTPS_IMAGES` | `false` | `true`: module pages may show pictures from any `https` address (`img-src https:`) |
 | `BACKPLANE_CONSOLE_TRUSTED_PROXIES` | — | addresses/CIDRs whose `X-Forwarded-For` is trusted (trusted proxy addresses), JSON list |
 | `BACKPLANE_CONSOLE_INSECURE_COOKIE` | `false` | `true`: the session cookie without `Secure` and no HSTS — plain-HTTP development only (`make run-backplane` sets it) |
 | `BACKPLANE_ADMIN_TOKEN` | — | **required**: the console's admin token (secret), at least 16 characters |
