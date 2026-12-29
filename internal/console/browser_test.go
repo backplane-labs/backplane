@@ -98,10 +98,28 @@ func TestBrowserConsole(t *testing.T) {
 	hub := registry.NewHub()
 	m := manifest("hello", "1.0.0", "hello.console.v1.AdminService")
 	m.Ui = &backplanev1.UI{Hash: "fixture-v1", SdkMajor: 0}
-	hub.Publish(map[string]registry.Service{
-		"hello":             {Name: "hello", Manifests: map[string]*backplanev1.Manifest{"1.0.0": m}, Instances: []registry.Instance{instance("hello-1", "1.0.0", "127.0.0.1", port, serving, true)}},
-		"browser-live-data": {Name: "browser-live-data"},
+	publish := func(phase backplanev1.InstancePhase, others ...string) {
+		services := map[string]registry.Service{
+			"hello": {Name: "hello", Manifests: map[string]*backplanev1.Manifest{"1.0.0": m}, Instances: []registry.Instance{instance("hello-1", "1.0.0", "127.0.0.1", port, phase, true)}},
+		}
+		for _, name := range others {
+			services[name] = registry.Service{Name: name}
+		}
+
+		hub.Publish(services)
+	}
+	publish(serving, "browser-live-data")
+
+	// The browser asks for the catalog events its open module page must survive.
+	events := http.NewServeMux()
+	events.HandleFunc("POST /other-service", func(http.ResponseWriter, *http.Request) { publish(serving, "browser-live-data", "late-arrival") })
+	events.HandleFunc("POST /module-stops", func(http.ResponseWriter, *http.Request) {
+		publish(backplanev1.InstancePhase_INSTANCE_PHASE_STOPPING, "browser-live-data")
 	})
+	events.HandleFunc("POST /module-returns", func(http.ResponseWriter, *http.Request) { publish(serving, "browser-live-data") })
+
+	control := httptest.NewServer(events)
+	t.Cleanup(control.Close)
 	h := backplanetest.New(t, backplanetest.Name("backplane"))
 
 	var reported atomic.Bool
@@ -154,7 +172,7 @@ func TestBrowserConsole(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "node", "tests/console-integration.mjs", srv.URL, adminToken)
+	cmd := exec.CommandContext(ctx, "node", "tests/console-integration.mjs", srv.URL, adminToken, control.URL)
 	cmd.Dir = web
 
 	output, err := cmd.CombinedOutput()

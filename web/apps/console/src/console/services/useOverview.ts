@@ -13,17 +13,22 @@ import { overview, type ServiceOverview } from './model';
 export function useServicesOverview(services: ServiceSummary[], index: bigint | undefined) {
   const catalog = useClient(CatalogServiceClient);
   const names = services.map((service) => service.name).join(',');
-  const details = usePlatformQuery(`overview:${index}:${names}`, (signal) =>
-    Promise.allSettled(
-      names
-        ? names.split(',').map((name) => catalog.getService(create(GetServiceRequestSchema, { name }), { signal }))
-        : [],
-    ),
+  // Kept while it refreshes, so the answers are matched by name: the list may have changed since.
+  const details = usePlatformQuery(
+    `overview:${index}:${names}`,
+    async (signal) => {
+      const requested = names ? names.split(',') : [];
+      const results = await Promise.allSettled(
+        requested.map((name) => catalog.getService(create(GetServiceRequestSchema, { name }), { signal })),
+      );
+      return new Map(results.map((result, position) => [requested[position], result]));
+    },
+    { keep: true },
   );
   const items = useMemo<ServiceOverview[]>(
     () =>
-      services.map((summary, position) => {
-        const result = details.value?.[position];
+      services.map((summary) => {
+        const result = details.value?.get(summary.name);
         return overview(
           summary,
           result?.status === 'fulfilled' ? result.value : undefined,

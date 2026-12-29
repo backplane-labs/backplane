@@ -86,7 +86,10 @@ relative to the module's `/s/<service>/` base. The platform controls the root
 router, its pages and the registry of module navigation entries. A module cannot
 replace the root router or register another module's paths. The SDK validates
 route/navigation declarations, supports deep links and disposes module effects
-on unmount. The shell has a header and a left navigation tree: Services, Explore,
+on unmount. An open module page stays mounted, unsaved input included, through every
+catalog event that keeps its bundle hash. While no instance serves the bundle the
+module leaves the navigation and its open page stays under a notice; a new hash
+replaces the page. The shell has a header and a left navigation tree: Services, Explore,
 Errors, Audit and Infrastructure first, followed by services with module-owned
 page leaves. The sidebar
 supports a collapsed rail, hover/focus expansion, pinning and adjustable width.

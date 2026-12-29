@@ -26,6 +26,9 @@ All paths below are relative to the configured console prefix, normally
 `/backplane/`. Platform administration owns `/services/:service/...`; modules
 own `/s/:service/*`. Modules define their own labels, page count and route tree.
 A failed module does not hide other services or prevent platform administration.
+An open module page keeps its unsaved input while services restart or change
+health. If no instance serves the module, a notice appears above the page. A
+release with a new module bundle reloads the page, and unsaved input is lost.
 
 | Route | Content |
 | --- | --- |

@@ -90,20 +90,22 @@ export function CommandPalette({
                 ),
               )}
             </CommandGroup>
-            {services.some((service) => modules[service.name]?.plugin) && (
+            {services.some((service) => modules[service.name]?.available && modules[service.name]?.plugin) && (
               <CommandGroup heading={t('servicePages')}>
-                {services.flatMap(
-                  (service) =>
-                    modules[service.name]?.plugin?.navigation.nav.map((page) =>
-                      item(
-                        `page-${service.name}-${page.path}`,
-                        `/s/${service.name}/${page.path}`,
-                        AppWindow,
-                        i18n.t(page.labelKey, { ns: `module.${service.name}` }),
-                        service.name,
-                      ),
-                    ) ?? [],
-                )}
+                {services
+                  .filter((service) => modules[service.name]?.available)
+                  .flatMap(
+                    (service) =>
+                      modules[service.name]?.plugin?.navigation.nav.map((page) =>
+                        item(
+                          `page-${service.name}-${page.path}`,
+                          `/s/${service.name}/${page.path}`,
+                          AppWindow,
+                          i18n.t(page.labelKey, { ns: `module.${service.name}` }),
+                          service.name,
+                        ),
+                      ) ?? [],
+                  )}
               </CommandGroup>
             )}
             <CommandGroup heading={t('preferences')}>

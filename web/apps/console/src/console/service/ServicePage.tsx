@@ -38,13 +38,17 @@ export function ServicePage({
     { service = '', tab = 'overview' } = useParams();
   const client = useClient(CatalogServiceClient),
     summary = services.find((entry) => entry.name === service);
-  const detail = usePlatformQuery(`header:${service}:${index}`, (signal) =>
-    client.getService(create(GetServiceRequestSchema, { name: service }), { signal }),
+  const detail = usePlatformQuery(
+    `header:${service}:${index}`,
+    (signal) => client.getService(create(GetServiceRequestSchema, { name: service }), { signal }),
+    { keep: true },
   );
-  const started = detail.value?.instances
+  // The kept answer may still be about the service shown before.
+  const current = detail.value?.summary?.name === service ? detail.value : undefined;
+  const started = current?.instances
     .flatMap((instance) => (instance.state?.startedAt ? [timestampDate(instance.state.startedAt)] : []))
     .sort((a, b) => a.getTime() - b.getTime())[0];
-  const sdk = detail.value?.latest?.sdkVersion;
+  const sdk = current?.latest?.sdkVersion;
   if (!isServiceTab(tab)) return <NotFound />;
   return (
     <>

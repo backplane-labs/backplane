@@ -4,8 +4,11 @@ import { chromium, expect } from '@playwright/test';
 
 // The Go test owns this isolated server and its in-memory registry/session store.
 // Never fall back to a running dev installation: that would test another backend.
-const [origin, token] = process.argv.slice(2);
-assert.ok(origin && token, 'Usage: console-integration.mjs <test-server-origin> <operator-token>');
+const [origin, token, control] = process.argv.slice(2);
+assert.ok(
+  origin && token && control,
+  'Usage: console-integration.mjs <test-server-origin> <operator-token> <catalog-control-origin>',
+);
 const base = new URL('/backplane/', origin).href;
 const browser = await chromium.launch();
 try {
@@ -85,6 +88,28 @@ try {
   await page.goto(new URL('s/hello/settings', base).href);
   await expect(page.getByLabel('Display name')).toBeVisible();
   await expect(input).toHaveCount(0);
+  // Unsaved input of an open module page survives every catalog event that leaves its bundle alone.
+  const event = async (name) => assert.equal((await fetch(new URL(name, control), { method: 'POST' })).status, 200);
+  const draft = page.getByLabel('Display name');
+  await draft.fill('unsaved draft');
+  await draft.evaluate((element) => {
+    element.dataset.mounted = 'once';
+  });
+  const kept = async () => {
+    await expect(draft).toHaveValue('unsaved draft');
+    await expect(draft).toHaveAttribute('data-mounted', 'once');
+  };
+  const unavailable = page.getByRole('main').getByText('Module is unavailable', { exact: true });
+  await event('other-service');
+  await expect(page.getByRole('link', { name: 'late-arrival', exact: true })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await kept();
+  await event('module-stops');
+  await expect(unavailable).toBeVisible();
+  await kept();
+  await event('module-returns');
+  await expect(unavailable).toHaveCount(0);
+  await kept();
   await page.getByRole('button', { name: 'Session', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Log out', exact: true }).click();
   await expect(input).toHaveValue('');

@@ -50,7 +50,7 @@ function ModulePage({
       />
     </div>
   );
-  if (!entry)
+  if (!entry || (!entry.available && !entry.plugin))
     return loading ? (
       <ModuleLoading />
     ) : (
@@ -62,21 +62,30 @@ function ModulePage({
   const plugin = entry.plugin;
   if (!plugin) return <ModuleLoading />;
   return (
-    <PluginProvider
-      context={{
-        service,
-        basePath: `/s/${service}`,
-        mode,
-        environment: 'embedded',
-        reportError: consoleErrorReporter(),
-      }}
-    >
-      <ErrorBoundary resetKey={plugin} fallback={(error, reset) => failure(error.message, reset)}>
-        <BackplaneProvider client={plugin.client}>
-          <plugin.Routes />
-        </BackplaneProvider>
-      </ErrorBoundary>
-    </PluginProvider>
+    <>
+      {!entry.available && (
+        <p className="console-banner mb-3" data-tone="warning" role="status">
+          <PlugZap size={15} />
+          <strong>{t('unavailable')}</strong>
+          <span>{t('unavailableHint')}</span>
+        </p>
+      )}
+      <PluginProvider
+        context={{
+          service,
+          basePath: `/s/${service}`,
+          mode,
+          environment: 'embedded',
+          reportError: consoleErrorReporter(),
+        }}
+      >
+        <ErrorBoundary resetKey={plugin} fallback={(error, reset) => failure(error.message, reset)}>
+          <BackplaneProvider client={plugin.client}>
+            <plugin.Routes />
+          </BackplaneProvider>
+        </ErrorBoundary>
+      </PluginProvider>
+    </>
   );
 }
 function ModuleLoading() {
@@ -224,7 +233,7 @@ export function Console({
                           modules={registry.modules}
                           mode={mode}
                           retry={registry.retry}
-                          loading={registry.descriptors.loading}
+                          loading={registry.descriptors.loading && registry.descriptors.value === undefined}
                         />
                       </div>
                     }

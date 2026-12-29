@@ -191,7 +191,7 @@ export function Sidebar({
             {services
               .filter((service) => !expanded || service.name.toLowerCase().includes(filter.toLowerCase()))
               .map((service) => {
-                const entry = modules[service.name],
+                const entry = modules[service.name]?.available ? modules[service.name] : undefined,
                   plugin = entry?.plugin,
                   opened = !closed.has(service.name);
                 const active = [`/s/${service.name}`, `/services/${service.name}`].some(
