@@ -3,7 +3,7 @@
 `@backplane-labs/backplane-charts` provides `TimeSeriesChart`, `BarChart`, `Histogram`,
 `Heatmap`, `Stat`, `BarGauge`, `RadialGauge`, `SeriesTable`,
 `VisualizationControls` and `VisualizationPanel`. English resources are exported
-as `chartsEnglish` for `backplane.charts`. Renderers load lazily. Data adapters
+as `chartsEnglish`, Russian as `chartsRussian` for `backplane.charts`. Renderers load lazily. Data adapters
 from platform RPC responses belong to `platform-ui`, not this package.
 
 Time-series x coordinates are epoch milliseconds; histogram x coordinates are

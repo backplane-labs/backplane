@@ -12,7 +12,7 @@ export interface PluginDescriptor {
 }
 export interface LoadedPlugin {
   Routes: ComponentType;
-  navigation: PluginMetadata & { english: PluginResources };
+  navigation: PluginMetadata & { english: PluginResources; russian?: PluginResources };
 }
 
 /** The raw nav entries as plugin.json and the remote export deliver them. */
@@ -80,7 +80,8 @@ export async function loadPlugin(
     !nav?.default ||
     nav.default.service !== descriptor.service ||
     !nav.default.english ||
-    typeof nav.default.english !== 'object'
+    typeof nav.default.english !== 'object' ||
+    (nav.default.russian !== undefined && (!nav.default.russian || typeof nav.default.russian !== 'object'))
   ) {
     throw new Error('Invalid plugin exports');
   }

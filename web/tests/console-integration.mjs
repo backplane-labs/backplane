@@ -94,9 +94,34 @@ try {
   );
   await page.reload();
   await expect(input).toBeVisible();
+  // A Russian browser gets the console in Russian; the operator's choice wins and is kept.
+  const russian = await (
+    await browser.newContext({ locale: 'ru-RU', viewport: { width: 1440, height: 950 } })
+  ).newPage();
+  russian.on('pageerror', (error) => errors.push(error.message));
+  const root = russian.locator('html');
+  await russian.goto(new URL('services', base).href);
+  await expect(root).toHaveAttribute('lang', 'ru');
+  await russian.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(russian.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
+  await russian.getByRole('button', { name: 'Русский', exact: true }).click();
+  await russian.getByLabel('Токен оператора', { exact: true }).fill(token);
+  await russian.getByRole('button', { name: 'Войти', exact: true }).click();
+  const platform = russian.getByRole('navigation', { name: 'Платформа', exact: true });
+  await expect(russian.getByRole('heading', { name: 'Сервисы', exact: true })).toBeVisible();
+  await platform.getByRole('link', { name: 'Аудит', exact: true }).click();
+  await expect(russian.getByRole('heading', { name: 'Аудит', exact: true })).toBeVisible();
+  await russian.goto(new URL('services/hello/configuration', base).href);
+  await expect(russian.getByRole('link', { name: 'Конфигурация', exact: true })).toBeVisible();
+  await russian.getByRole('button', { name: 'Сессия', exact: true }).click();
+  await russian.getByRole('menuitemradio', { name: 'English', exact: true }).click();
+  await expect(russian.getByRole('link', { name: 'Configuration', exact: true })).toBeVisible();
+  await russian.reload();
+  await expect(russian.getByRole('link', { name: 'Configuration', exact: true })).toBeVisible();
+  await expect(root).toHaveAttribute('lang', 'en');
   assert.deepEqual(errors, []);
   process.stdout.write(
-    'Go console integration passed: cookie login, catalog stream, bundle proxy, shared socket, deep-link session restore and logout\n',
+    'Go console integration passed: cookie login, catalog stream, bundle proxy, shared socket, deep-link session restore, logout and languages\n',
   );
 } finally {
   await browser.close();

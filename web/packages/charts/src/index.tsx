@@ -8,6 +8,7 @@ import { useChartText } from './locales.js';
 import type { ChartProps, ChartSeries, HeatmapProps, ValueProps, VisualizationControlsProps } from './types.js';
 
 export { chartsEnglish } from './locales.js';
+export { chartsRussian } from './locales-ru.js';
 export type * from './types.js';
 
 // Named exports behind React.lazy keep the code-split chunks default-free.

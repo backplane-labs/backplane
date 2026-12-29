@@ -68,7 +68,8 @@ export function Header({
   const { t } = useTranslation('console'),
     connection = useConnection(),
     crumbs = useCrumbs(modules);
-  const connected = connection.connection === 'connected';
+  const connected = connection.connection === 'connected',
+    state = t(`connectionStates.${connection.connection}`);
   return (
     <header className="console-header">
       <Button
@@ -112,12 +113,12 @@ export function Header({
         <span
           className="console-connection"
           role="status"
-          title={t(connected ? 'connectionHelp' : 'disconnected', { state: connection.connection })}
+          title={t(connected ? 'connectionHelp' : 'disconnected', { state })}
         >
           <StatusDot tone={connected ? 'success' : 'warning'} pulse={!connected} />
           <span>
             {t(connected ? 'connected' : connection.connection === 'offline' ? 'disconnected' : 'reconnecting', {
-              state: connection.connection,
+              state,
             })}
           </span>
         </span>

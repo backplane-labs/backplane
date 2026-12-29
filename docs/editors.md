@@ -3,7 +3,7 @@
 `@backplane-labs/backplane-editors` exports lazy CodeMirror controls: `CodeEditor`,
 `InlineCodeEditor`, `QueryEditor`, `JSONViewer`, `DiffViewer` and `EditorActions`.
 The author supplies an accessible label, controlled string value and theme mode.
-English resources are exported as `editorsEnglish` for `backplane.editors`.
+English resources are exported as `editorsEnglish`, Russian as `editorsRussian` for `backplane.editors`.
 CodeMirror and its merge view are separate dynamic imports.
 
 Query language choices are explicit source capabilities. CEL, MetricsQL, PromQL,

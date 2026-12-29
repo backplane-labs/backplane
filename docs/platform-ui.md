@@ -2,7 +2,7 @@
 
 `@backplane-labs/backplane-platform-ui` connects the kit to the generated console APIs.
 It consumes `BackplaneProvider`; it does not create another connection, router
-or console shell. English resources are exported as `platformEnglish` for
+or console shell. English resources are exported as `platformEnglish`, Russian as `platformRussian` for
 `backplane.platform`. Components accept the host's dark/light mode and are
 router-agnostic: navigation leaves them through callbacks (`onNavigate`,
 `onOpenService`, `onStateChange`).

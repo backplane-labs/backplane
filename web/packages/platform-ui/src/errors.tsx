@@ -83,7 +83,7 @@ import {
   useFresh,
   valueLabel,
 } from './feed.js';
-import { usePlatformText } from './locales.js';
+import { usePlatformLanguage, usePlatformText } from './locales.js';
 import { usePlatformQuery } from './runtime.js';
 import { serviceColor } from './service-color.js';
 
@@ -158,6 +158,7 @@ export function ErrorsExplorer({
   onStateChange: (state: ErrorsState) => void;
 }) {
   const text = usePlatformText(),
+    locale = usePlatformLanguage(),
     client = useClient(ErrorServiceClient);
   const [tick, setTick] = useState(0),
     [pages, setPages] = useState<string[]>([]);
@@ -290,7 +291,7 @@ export function ErrorsExplorer({
   const refresh = useCallback(() => setTick((value) => value + 1), []);
   const time = (bucket: { start?: Parameters<typeof timestampDate>[0] }) =>
     bucket.start ? timestampDate(bucket.start).getTime() : 0;
-  const retention = retentionText(info.value?.retention);
+  const retention = retentionText(info.value?.retention, locale);
   const empty =
     chips.length || state.text
       ? text('noEntriesFiltered')

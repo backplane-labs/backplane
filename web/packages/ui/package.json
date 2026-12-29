@@ -39,6 +39,7 @@
   "dependencies": {
     "@backplane-labs/backplane-theme": "0.1.1",
     "@grafana/data": "13.2.3",
+    "@grafana/i18n": "13.2.3",
     "@grafana/ui": "13.2.3",
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.14.13",

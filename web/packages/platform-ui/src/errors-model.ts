@@ -10,6 +10,7 @@ import {
   type RelatedLog,
 } from '@backplane-labs/backplane-api';
 import type { ErrorCause, LogRecord, StackFrame } from '@backplane-labs/backplane-observability-ui';
+import { formatUnit } from '@backplane-labs/backplane-ui';
 import { create, type JsonValue } from '@bufbuild/protobuf';
 import { type Duration, type Timestamp, timestampDate, timestampFromMs } from '@bufbuild/protobuf/wkt';
 import type { FeedChip, FeedOp } from './feed.js';
@@ -142,12 +143,12 @@ export function groupFilterOf(filter: ErrorFilter, group: ErrorGroupRef): ErrorF
 }
 
 /** A retention as the copy says it: "90 days", "12 hours"; undefined when nothing ages out. */
-export function retentionText(value: Duration | undefined): string | undefined {
+export function retentionText(value: Duration | undefined, language = 'en'): string | undefined {
   const seconds = value ? Number(value.seconds) : 0;
   if (seconds <= 0) return undefined;
-  if (seconds >= 86_400) return `${Math.round(seconds / 86_400)} d`;
-  if (seconds >= 3600) return `${Math.round(seconds / 3600)} h`;
-  return `${Math.round(seconds / 60)} min`;
+  if (seconds >= 86_400) return formatUnit(Math.round(seconds / 86_400), 'day', language, 'long');
+  if (seconds >= 3600) return formatUnit(Math.round(seconds / 3600), 'hour', language, 'long');
+  return formatUnit(Math.round(seconds / 60), 'minute', language, 'long');
 }
 
 /** The occurrence as a text report for a ticket or a chat: its fields, its group and its stack. */

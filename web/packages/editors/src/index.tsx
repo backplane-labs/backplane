@@ -5,6 +5,7 @@ import { type DisplayValue, displayJSON } from './model.js';
 import type { CodeEditorProps, DiffViewerProps, QueryLanguage } from './types.js';
 
 export { editorsEnglish } from './locales.js';
+export { editorsRussian } from './locales-ru.js';
 export { displayJSON } from './model.js';
 export type * from './types.js';
 

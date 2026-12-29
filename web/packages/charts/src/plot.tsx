@@ -3,6 +3,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { tokens, typography } from '@backplane-labs/backplane-theme';
 import { Button, DataTable, Input } from '@backplane-labs/backplane-ui';
+import { useTranslation } from 'react-i18next';
 import { useChartText } from './locales.js';
 import { exact, formatValue, prepareSeries } from './model.js';
 import type { ChartProps } from './types.js';
@@ -33,7 +34,8 @@ export function PlotSurface({
   const [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
     [rangeError, setRangeError] = useState(false);
-  const text = useChartText();
+  const text = useChartText(),
+    { language } = useTranslation('backplane.charts').i18n;
   // The hidden set must survive plot recreation without recreating the plot on every toggle.
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
@@ -44,7 +46,7 @@ export function PlotSurface({
     // Label precision follows the visible span, so ticks never collide.
     const span = (prepared.x.at(-1) ?? 0) - (prepared.x[0] ?? 0);
     const formatter = new Intl.DateTimeFormat(
-      'en',
+      language,
       span > 2 * 86400e3
         ? { timeZone, month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
         : span > 600e3
@@ -123,7 +125,7 @@ export function PlotSurface({
       view.destroy();
       plot.current = null;
     };
-  }, [prepared, mode, height, kind, timeZone, unit]);
+  }, [prepared, mode, height, kind, timeZone, unit, language]);
   const rows = useMemo(
     () =>
       prepared.series.flatMap((series) =>

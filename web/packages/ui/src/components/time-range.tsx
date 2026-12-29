@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './button.js';
 import { SelectControl } from './select-control.js';
+import { formatUnit } from './time.js';
 
 export interface TimeRangeValue {
   /** Grafana date math (now-15m) or an ISO instant. */
@@ -39,7 +40,7 @@ export function RefreshControl({
   onRefresh: (signal: AbortSignal) => void | Promise<void>;
   disabled?: boolean;
 }) {
-  const { t } = useTranslation('backplane.ui');
+  const { t, i18n } = useTranslation('backplane.ui');
   const [pending, setPending] = useState(false),
     [failed, setFailed] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -88,7 +89,10 @@ export function RefreshControl({
         onValueChange={(value) => onIntervalChange(Number(value))}
         options={[
           { value: '0', label: t('off') },
-          ...[5000, 10000, 30000, 60000].map((value) => ({ value: String(value), label: `${value / 1000} s` })),
+          ...[5000, 10000, 30000, 60000].map((value) => ({
+            value: String(value),
+            label: formatUnit(value / 1000, 'second', i18n.language),
+          })),
         ]}
       />
       {failed && <span role="alert">{t('refreshFailed')}</span>}

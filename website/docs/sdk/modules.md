@@ -63,6 +63,14 @@ export const definition = definePlugin({
 
 `navigation`, pages and imports are provided by the template. Use `usePluginNavigate()` for module-relative navigation; the path may carry a query and a fragment (`users?tab=all#top`). Do not hard-code the console prefix or `/s/hello` into page code. Platform service administration lives separately under `/services/:service/*`.
 
+## Languages
+
+The host runs in English or Russian and shares its i18next instance with the module. `src/navigation.ts` exports the module's texts, so the sidebar and the command palette name its pages before a page is opened. `english` is required; `russian` has the same keys, and a missing one shows the English text:
+
+```ts
+export const navigation = { ...metadata, english, russian };
+```
+
 ## Use APIs and report errors
 
 Use `useClient` for both generated platform clients and your generated internal service client. The host owns the authenticated socket. `usePlatformQuery` cancels stale work and protects against showing a previous session's data. `usePlatformAction` prevents duplicate in-flight submission but does not retry a mutation whose outcome is unknown.

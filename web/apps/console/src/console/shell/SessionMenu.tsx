@@ -17,6 +17,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
@@ -30,12 +32,14 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { KeyRound, LogOut, MonitorSmartphone, ShieldX, UserRound, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { chooseLanguage } from '../../language';
+import { isLanguage, languageNames, languages } from '../../preferred-language';
 
 const date = (value?: Session['createdAt']) => (value ? timestampDate(value) : undefined);
 
 /** Operator session: current session details, every session with revoke, log out. */
 export function SessionMenu({ onLogout, pending }: { onLogout: () => void; pending: boolean }) {
-  const { t } = useTranslation('console'),
+  const { t, i18n } = useTranslation('console'),
     client = useClient(SessionServiceClient);
   const [opened, setOpened] = useState(0),
     [manage, setManage] = useState(false);
@@ -100,6 +104,21 @@ export function SessionMenu({ onLogout, pending }: { onLogout: () => void; pendi
             {others > 0 ? <ShieldX /> : <MonitorSmartphone />}
             {others > 0 ? t('revokeOthers', { count: others }) : t('noOtherSessions')}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{t('language')}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            aria-label={t('language')}
+            value={i18n.language}
+            onValueChange={(value) => {
+              if (isLanguage(value)) chooseLanguage(value);
+            }}
+          >
+            {languages.map((language) => (
+              <DropdownMenuRadioItem key={language} value={language} lang={language}>
+                {languageNames[language]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onLogout}>
             <LogOut />

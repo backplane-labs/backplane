@@ -53,10 +53,15 @@ CSS variables to Grafana color calculations. Typography, radii, spacing, focus,
 semantic status colors and visualization colors belong to that source too.
 The kit distributes compiled CSS; consumers do not scan its source with Tailwind.
 
-Use i18next/react-i18next with English resources only. All product strings,
+Use i18next/react-i18next. The console speaks English and Russian: it takes the
+operator's choice from the session menu or the login page (kept in the browser),
+else the first supported language of the browser, else English. Every English
+text of the console and its packages has a Russian one; `tests/languages.unit.ts`
+fails on a missing text, value or plural form. All product strings,
 validation messages and accessible labels use keys. Plugins register isolated
 namespaces; a plugin's `english` resources are an i18next tree (`PluginResources`),
-nested as deep as the module needs. There is no language switcher or Russian translation. Number/date
+nested as deep as the module needs, and so are its optional `russian` ones; a missing
+Russian text shows the English one. Number/date
 formatting uses the locale; resource values, identifiers and raw backend errors
 are data, not translation keys. Vendored/adapted controls must support these
 requirements before they count as covered in the matrix.

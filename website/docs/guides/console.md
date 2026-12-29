@@ -8,6 +8,8 @@ The installation's operator token is exchanged for an HttpOnly session cookie. I
 
 The sidebar can collapse to a rail, expand on hover/focus and be pinned. Drag its separator to resize, or focus it and use arrow/Home/End keys. Double-click resets width. A narrow viewport uses a navigation drawer. Theme and layout preferences stay local to the browser.
 
+The console opens in the browser's language when it is English or Russian, otherwise in English. The session menu and the login page switch it; the choice is kept in the browser.
+
 ## Platform pages
 
 | Page | Purpose |

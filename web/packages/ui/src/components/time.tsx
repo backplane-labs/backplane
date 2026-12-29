@@ -73,21 +73,33 @@ export function formatAbsolute(date: Date, language = 'en'): string {
     timeZoneName: 'short',
   }).format(date);
 }
+/** A number with its time unit in the language: 45s, 90 days. */
+export function formatUnit(
+  value: number,
+  unit: 'day' | 'hour' | 'minute' | 'second' | 'millisecond',
+  language = 'en',
+  unitDisplay: 'narrow' | 'long' = 'narrow',
+): string {
+  return new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay, useGrouping: false }).format(value);
+}
 /** Compact duration: 45s, 12m 3s, 5h 20m, 3d 4h. */
-export function formatDuration(milliseconds: number): string {
+export function formatDuration(milliseconds: number, language = 'en'): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
-  const parts: [number, string][] = [
-    [Math.floor(seconds / 86400), 'd'],
-    [Math.floor(seconds / 3600) % 24, 'h'],
-    [Math.floor(seconds / 60) % 60, 'm'],
-    [seconds % 60, 's'],
+  const parts: [number, 'day' | 'hour' | 'minute' | 'second'][] = [
+    [Math.floor(seconds / 86400), 'day'],
+    [Math.floor(seconds / 3600) % 24, 'hour'],
+    [Math.floor(seconds / 60) % 60, 'minute'],
+    [seconds % 60, 'second'],
   ];
   const first = parts.findIndex(([value]) => value > 0);
-  if (first < 0) return milliseconds > 0 && milliseconds < 1000 ? `${Math.round(milliseconds)}ms` : '0s';
+  if (first < 0)
+    return milliseconds > 0 && milliseconds < 1000
+      ? formatUnit(Math.round(milliseconds), 'millisecond', language)
+      : formatUnit(0, 'second', language);
   return parts
     .slice(first, first + 2)
     .filter(([value]) => value > 0)
-    .map(([value, unit]) => `${value}${unit}`)
+    .map(([value, unit]) => formatUnit(value, unit, language))
     .join(' ');
 }
 
@@ -121,11 +133,12 @@ export function Duration({
   className,
   ...props
 }: ComponentProps<'span'> & { since?: Date; milliseconds?: number }) {
-  const reference = useNow();
+  const { i18n } = useTranslation('backplane.ui'),
+    reference = useNow();
   const span = milliseconds ?? (since ? reference - since.getTime() : undefined);
   return (
     <span {...props} className={cn('whitespace-nowrap tabular-nums', className)}>
-      {span === undefined ? '—' : formatDuration(span)}
+      {span === undefined ? '—' : formatDuration(span, i18n.language)}
     </span>
   );
 }

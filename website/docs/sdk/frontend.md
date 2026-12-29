@@ -83,7 +83,7 @@ structured fields (messages, lists, maps) are shown through a derived column.
 
 ## Styling and translations
 
-Import `@backplane-labs/backplane-theme/style.css` and `@backplane-labs/backplane-ui/style.css` once in the owning shell. Embedded modules inherit them. Use semantic CSS variables and shared components, including `SelectControl` for ordinary dropdowns. Keep English strings in a module namespace such as `module.hello`.
+Import `@backplane-labs/backplane-theme/style.css` and `@backplane-labs/backplane-ui/style.css` once in the owning shell. Embedded modules inherit them. Use semantic CSS variables and shared components, including `SelectControl` for ordinary dropdowns. Keep English strings in a module namespace such as `module.hello`; [Russian ones](./modules.md#languages) sit beside them.
 
 Grafana types and assets stay behind adapters. The kit does not promise compatibility with arbitrary Grafana application components. Heavy editors and charts should be lazy-loaded; a small page should not eagerly import an entire workbench.
 

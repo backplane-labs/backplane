@@ -12,7 +12,7 @@ import {
   type ValidateOverrideResponse,
   WatchConfigRequestSchema,
 } from '@backplane-labs/backplane-api';
-import { ConfigSource, InstancePhase } from '@backplane-labs/backplane-api/backplanepb/v1/instance_pb';
+import { ConfigSource } from '@backplane-labs/backplane-api/backplanepb/v1/instance_pb';
 import { CodeEditor, DiffViewer } from '@backplane-labs/backplane-editors';
 import { useClient, useSnapshotWatch } from '@backplane-labs/backplane-react';
 import { fieldSchema, nativeOf, SchemaFields, SECRET_MASK } from '@backplane-labs/backplane-schema-forms';
@@ -49,7 +49,7 @@ import {
 import { parse as parseLossless, parseNumberAndBigInt } from 'lossless-json';
 import { CircleAlert, CircleCheck, History, Lock, RotateCcw, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { date, enumLabel } from './format.js';
+import { date, phaseLabel, sourceLabel } from './format.js';
 import { usePlatformText } from './locales.js';
 import { usePlatformAction, usePlatformQuery } from './runtime.js';
 import { nativeJSON, type Parsed, toNativeJSON } from './serialization.js';
@@ -512,7 +512,7 @@ function RolloutRow({ instance, current }: { instance: InstanceConfig; current: 
       <div className="flex items-center gap-2">
         <StatusDot tone={tone} />
         <span className="min-w-0 flex-1 truncate font-mono text-xs">{instance.id}</span>
-        <span className="text-2xs text-muted-foreground">{enumLabel(InstancePhase, instance.phase)}</span>
+        <span className="text-2xs text-muted-foreground">{text(phaseLabel[instance.phase])}</span>
       </div>
       <div className="pl-4 text-xs text-muted-foreground">
         {instance.rejectedRevision > 0n ? (
@@ -580,7 +580,7 @@ function LiveSetting({
         <div className="mt-1.5 flex flex-wrap items-center gap-1 text-2xs text-muted-foreground">
           {sources.map((source) => (
             <Badge key={source} variant={sourceVariant(source)} className="h-4 px-1 text-2xs">
-              {enumLabel(ConfigSource, source)}
+              {text(sourceLabel[source])}
             </Badge>
           ))}
           <span className="truncate font-mono">

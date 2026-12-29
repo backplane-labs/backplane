@@ -23,6 +23,8 @@ export type PluginResources = { [key: string]: string | PluginResources };
 export interface PluginDefinition extends PluginMetadata {
   routes: RouteObject[];
   english: PluginResources;
+  /** Russian texts; a missing key shows its English text. */
+  russian?: PluginResources;
 }
 export interface PluginContext {
   service: string;
@@ -75,9 +77,13 @@ export function definePlugin(definition: PluginDefinition): PluginDefinition {
   return definition;
 }
 
-export function installPluginTranslations(instance: i18n, definition: Pick<PluginDefinition, 'service' | 'english'>) {
+export function installPluginTranslations(
+  instance: i18n,
+  definition: Pick<PluginDefinition, 'service' | 'english' | 'russian'>,
+) {
   const namespace = `module.${definition.service}`;
   instance.addResourceBundle('en', namespace, definition.english, false, true);
+  if (definition.russian) instance.addResourceBundle('ru', namespace, definition.russian, false, true);
   return namespace;
 }
 

@@ -63,6 +63,17 @@ export const platformEnglish = {
   workflow: 'Workflow',
   history: 'History',
   phase: 'Phase',
+  unspecified: '—',
+  phase_starting: 'starting',
+  phase_serving: 'serving',
+  phase_stopping: 'stopping',
+  source_default: 'default',
+  source_file: 'file',
+  source_env: 'env',
+  source_kv: 'kv',
+  node_component: 'component',
+  node_dependency: 'dependency',
+  node_singleton: 'singleton',
   address: 'Address',
   ports: 'Ports',
   uptime: 'Uptime',
@@ -367,11 +378,13 @@ export const platformEnglish = {
   errorField_instance: 'Instance',
   errorField_tenant: 'Tenant',
 } as const;
-type PlatformKey = keyof typeof platformEnglish extends infer K
+export type PlatformKey = keyof typeof platformEnglish extends infer K
   ? K extends `${infer B}_${'one' | 'other'}`
     ? B
     : K
   : never;
+/** The host's language, for dates and units. */
+export const usePlatformLanguage = () => useTranslation('backplane.platform').i18n.language;
 export function usePlatformText() {
   const { t } = useTranslation('backplane.platform');
   const english: Record<string, string> = platformEnglish;

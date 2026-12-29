@@ -34,6 +34,7 @@ export {
   useFresh,
 } from './feed.js';
 export { platformEnglish } from './locales.js';
+export { platformRussian } from './locales-ru.js';
 export { ConnectionNotice, MutationState, QueryState, usePlatformAction, usePlatformQuery } from './runtime.js';
 export { nativeJSON } from './serialization.js';
 export { ServiceCatalog, ServiceInspector } from './services.js';

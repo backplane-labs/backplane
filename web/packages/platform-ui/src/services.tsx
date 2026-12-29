@@ -30,7 +30,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { Box, Boxes, Cable, ChevronRight, Component } from 'lucide-react';
 import { type ReactNode, useCallback, useState } from 'react';
-import { date, enumLabel, jsonText } from './format.js';
+import { date, jsonText, nodeKindLabel, phaseLabel, sourceLabel } from './format.js';
 import { usePlatformText } from './locales.js';
 import { ConnectionNotice, QueryState, usePlatformQuery } from './runtime.js';
 
@@ -228,7 +228,7 @@ function InstanceRow({ instance, onOpen }: { instance: Instance; onOpen: () => v
       </td>
       <td className="px-3">
         {state ? (
-          <StatusBadge tone={phaseTone[state.phase]}>{enumLabel(InstancePhase, state.phase)}</StatusBadge>
+          <StatusBadge tone={phaseTone[state.phase]}>{text(phaseLabel[state.phase])}</StatusBadge>
         ) : (
           <Muted>{text('catalogOnly')}</Muted>
         )}
@@ -293,7 +293,7 @@ function InstanceDetail({ instance, mode }: { instance: Instance; mode: 'dark' |
         items={[
           {
             label: text('phase'),
-            value: <StatusBadge tone={phaseTone[state.phase]}>{enumLabel(InstancePhase, state.phase)}</StatusBadge>,
+            value: <StatusBadge tone={phaseTone[state.phase]}>{text(phaseLabel[state.phase])}</StatusBadge>,
           },
           {
             label: text('health'),
@@ -373,9 +373,7 @@ function InstanceDetail({ instance, mode }: { instance: Instance; mode: 'dark' |
         {sources.map(([path, source]) => (
           <Row key={path}>
             <span className="min-w-0 flex-1 truncate font-mono text-xs">{path}</span>
-            <Badge variant={source === ConfigSource.KV ? 'default' : 'outline'}>
-              {enumLabel(ConfigSource, source)}
-            </Badge>
+            <Badge variant={source === ConfigSource.KV ? 'default' : 'outline'}>{text(sourceLabel[source])}</Badge>
           </Row>
         ))}
       </Panel>
@@ -412,7 +410,7 @@ function ComponentTree({ nodes }: { nodes: NodeStatus[] }) {
             <span className="text-muted-foreground">{nodeIcon[node.kind]}</span>
             <span className="truncate font-mono">{name}</span>
             <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
-              {enumLabel(NodeKind, node.kind)}
+              {text(nodeKindLabel[node.kind])}
               {node.optional ? ` · ${text('optional')}` : ''}
             </span>
           </li>

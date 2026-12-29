@@ -22,7 +22,7 @@ import { FileText, History, Radio, Waypoints, WrapText } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExploreRun } from './explore.js';
 import { nanosNow } from './explore-query.js';
-import { usePlatformText } from './locales.js';
+import { usePlatformLanguage, usePlatformText } from './locales.js';
 import { usePlatformQuery } from './runtime.js';
 import { rowsToLogs } from './telemetry-model.js';
 
@@ -65,12 +65,12 @@ export function isoNanos(value: string): bigint | undefined {
 const sortLogs = (records: LogRecord[]) =>
   [...records].sort((a, b) => ((isoNanos(b.timestamp) ?? 0n) > (isoNanos(a.timestamp) ?? 0n) ? 1 : -1));
 
-export function formatLogTime(value: string): string {
+export function formatLogTime(value: string, language = 'en'): string {
   const time = Date.parse(value);
   if (Number.isNaN(time)) return value;
   const date = new Date(time),
     fraction = /\.(\d{3})/.exec(value)?.[1] ?? String(date.getMilliseconds()).padStart(3, '0');
-  return `${date.toLocaleDateString('en', { month: 'short', day: '2-digit' })} ${date.toLocaleTimeString('en', { hour12: false })}.${fraction}`;
+  return `${date.toLocaleDateString(language, { month: 'short', day: '2-digit' })} ${date.toLocaleTimeString(language, { hour12: false })}.${fraction}`;
 }
 const serviceOf = (record: LogRecord) =>
   String(record.attributes?.['service.name'] ?? record.resource?.['service.name'] ?? '');
@@ -160,7 +160,8 @@ export function LogResults({
   mode: 'dark' | 'light';
 }) {
   const client = useClient(ObsServiceClient),
-    text = usePlatformText();
+    text = usePlatformText(),
+    language = usePlatformLanguage();
   const initial = useMemo(
     () => (run.response.result.case === 'rows' ? rowsToLogs(run.response.result.value, crypto.randomUUID()) : []),
     [run],
@@ -294,7 +295,9 @@ export function LogResults({
                   className="grid w-full grid-cols-[3px_150px_56px_110px_minmax(0,1fr)] items-start gap-2 border-b border-border py-1 pr-3 text-left hover:bg-raised"
                 >
                   <span className={`h-full self-stretch ${toneBar[tone]}`} />
-                  <span className="whitespace-nowrap text-muted-foreground">{formatLogTime(record.timestamp)}</span>
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    {formatLogTime(record.timestamp, language)}
+                  </span>
                   <span className={`uppercase ${toneText[tone]}`}>{record.severity || '—'}</span>
                   <span className="truncate text-link" title={serviceOf(record)}>
                     {serviceOf(record) || '—'}

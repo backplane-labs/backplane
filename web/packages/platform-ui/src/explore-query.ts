@@ -1,5 +1,6 @@
 import { ObsLanguage, ObsSignal } from '@backplane-labs/backplane-api';
 import type { QueryLanguage } from '@backplane-labs/backplane-editors';
+import { formatUnit } from '@backplane-labs/backplane-ui';
 
 export type ExploreSignal = 'logs' | 'metrics' | 'traces';
 export const signalIds: Record<ExploreSignal, ObsSignal> = {
@@ -37,6 +38,11 @@ export const ranges = {
   '7d': 7 * 86400e3,
 } as const;
 export type ExploreRange = keyof typeof ranges;
+/** The range in the language, in its own unit: 15m, 24h, 7d. */
+export function rangeText(range: ExploreRange, language: string): string {
+  const unit = range.endsWith('m') ? 'minute' : range.endsWith('h') ? 'hour' : 'day';
+  return formatUnit(Number.parseInt(range, 10), unit, language);
+}
 export type MetricFunction = 'raw' | 'rate' | 'sum' | 'p50' | 'p95' | 'p99';
 
 /** Structured filters of the query builder; the expression stays editable. */

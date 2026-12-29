@@ -2,7 +2,7 @@
 
 `@backplane-labs/backplane-ui` supplies 47 shadcn/Radix primitive modules, page
 compositions and platform building blocks. Import its `style.css` alongside
-`@backplane-labs/backplane-theme/style.css`. Register `englishResources` under the
+`@backplane-labs/backplane-theme/style.css`. Register `englishResources` (and `russianResources` for Russian) under the
 `backplane.ui` i18next namespace. Both themes use the same semantic CSS tokens
 and focus behavior.
 

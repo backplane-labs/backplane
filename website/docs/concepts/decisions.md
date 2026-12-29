@@ -8,7 +8,7 @@ from its canonical source next to the code.
 
 Embedded modules use React, TypeScript and the platform runtime contract. The host owns the router, session, shared client, theme and translations. Modules define any number of pages beneath their service route and contribute navigation leaves. This keeps provider identity, styling and navigation consistent across the installation.
 
-The visual system uses HyperDX-inspired colors and CSS tokens, shared shadcn-style primitives and wrapped Grafana components where useful. Consumers import platform packages rather than styling Grafana directly. Both light and dark themes are supported. Translation infrastructure is present; English is the only shipped locale.
+The visual system uses HyperDX-inspired colors and CSS tokens, shared shadcn-style primitives and wrapped Grafana components where useful. Consumers import platform packages rather than styling Grafana directly. Both light and dark themes are supported. The console and its packages ship English and Russian texts.
 
 An author can run a module with `yarn dev` or serve its standalone build from a container without starting Backplane. Fixtures and local adapters belong to that module's development setup. Deployment decides how its built remote is served and embedded. There is no separate external-UI bridge SDK.
 

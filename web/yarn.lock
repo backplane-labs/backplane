@@ -571,6 +571,7 @@ __metadata:
   dependencies:
     "@backplane-labs/backplane-theme": "npm:0.1.1"
     "@grafana/data": "npm:13.2.3"
+    "@grafana/i18n": "npm:13.2.3"
     "@grafana/ui": "npm:13.2.3"
     "@tailwindcss/vite": "npm:4.3.1"
     "@tanstack/react-table": "npm:8.21.3"

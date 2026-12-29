@@ -288,6 +288,7 @@ export {
   formatAbsolute,
   formatDuration,
   formatRelative,
+  formatUnit,
   nanosToDate,
   Timestamp,
   useNow,
@@ -318,3 +319,4 @@ export { prettyJson } from './lib/json.js';
 import './style.css';
 
 export { englishResources } from './locales/en.js';
+export { russianResources } from './locales/ru.js';

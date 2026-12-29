@@ -16,12 +16,12 @@ export function humanDuration(nanoseconds: bigint): string {
   if (value < 1e9) return `${(value / 1e6).toFixed(value < 1e7 ? 2 : 1)} ms`;
   return `${(value / 1e9).toFixed(2)} s`;
 }
-export function nanoDate(value: string, timeZone = 'UTC'): string {
+export function nanoDate(value: string, timeZone = 'UTC', language = 'en'): string {
   const ns = nanos(value);
   if (ns === null) return value;
   const ms = Number(ns / 1000000n);
   if (!Number.isFinite(ms) || ms > 8640000000000000) return value;
-  return `${new Intl.DateTimeFormat('en', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(ms)}.${String(ns % 1000000000n).padStart(9, '0')} ${timeZone}`;
+  return `${new Intl.DateTimeFormat(language, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(ms)}.${String(ns % 1000000000n).padStart(9, '0')} ${timeZone}`;
 }
 export interface SpanNode extends SpanRecord {
   children: SpanNode[];

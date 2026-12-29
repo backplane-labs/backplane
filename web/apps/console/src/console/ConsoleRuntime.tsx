@@ -1,6 +1,7 @@
 import type { BackplaneClient } from '@backplane-labs/backplane-client';
 import type { ComponentProps } from 'react';
 import { Console } from './Console';
+import './packages-russian';
 import { useRegistry } from './registry';
 
 // Keep catalog subscriptions outside the shell's Fast Refresh boundary. Refresh

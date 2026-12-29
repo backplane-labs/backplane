@@ -4,6 +4,8 @@ import { Button, Input, Label } from '@backplane-labs/backplane-ui';
 import { ArrowRight, CircleAlert, Eye, EyeOff, KeyRound, LoaderCircle, Moon, Sun } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { chooseLanguage } from '../language';
+import { languageNames, languages } from '../preferred-language';
 import { BrandMark } from './shell/BrandMark';
 import './login.css';
 
@@ -18,7 +20,7 @@ export function Login({
   mode: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
 }) {
-  const { t } = useTranslation('login');
+  const { t, i18n } = useTranslation('login');
   const [token, setToken] = useState(''),
     [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false),
@@ -57,6 +59,19 @@ export function Login({
   return (
     <div className="login-screen">
       <div className="login-theme">
+        {languages
+          .filter((language) => language !== i18n.language)
+          .map((language) => (
+            <Button
+              key={language}
+              type="button"
+              variant="ghost"
+              lang={language}
+              onClick={() => chooseLanguage(language)}
+            >
+              {languageNames[language]}
+            </Button>
+          ))}
         <Button
           type="button"
           variant="ghost"

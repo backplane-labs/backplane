@@ -4,7 +4,7 @@
 `TraceWaterfall`, `SpanDetails`, `AttributeTable`, `CorrelationLinks`, `StackTrace`,
 `SourceContext` and `ErrorDetails`. It has no query client, error grouping engine,
 issue workflow or service deployment knowledge. English resources are exported
-as `observabilityEnglish` under `backplane.observability`.
+as `observabilityEnglish`, Russian as `observabilityRussian` under `backplane.observability`.
 
 Callers supply records with stable IDs and own query/loading/error/partial state.
 Log columns are virtualized, sortable/filterable and configurable through the

@@ -1,0 +1,27 @@
+import type { loginEnglish } from './login-locales';
+
+export const loginRussian: Record<keyof typeof loginEnglish, string> = {
+  brand: 'Backplane',
+  console: 'Консоль платформы',
+  title: 'Вход в Backplane',
+  description: 'Сервисы, телеметрия и операции.\nВсё в одном месте.',
+  token: 'Токен оператора',
+  placeholder: 'Введите токен оператора',
+  help: 'Токен выдаёт администратор платформы.',
+  login: 'Войти',
+  pending: 'Входим…',
+  show: 'Показать токен',
+  hide: 'Скрыть токен',
+  invalid: 'Токен не подошёл. Проверьте его и попробуйте ещё раз.',
+  limited: 'Слишком много попыток. Подождите и попробуйте снова.',
+  unavailable: 'Backplane сейчас недоступен. Попробуйте ещё раз.',
+  failed: 'Не удалось войти. Попробуйте ещё раз.',
+  checking: 'Проверяем сессию…',
+  connecting: 'Подключаемся к Backplane…',
+  offline: 'Backplane недоступен',
+  offlineHelp: 'Не удалось проверить сессию. Попробуйте подключиться ещё раз.',
+  retry: 'Попробовать ещё раз',
+  light: 'Светлая тема',
+  dark: 'Тёмная тема',
+  footer: 'Сервисы · Обзор · Аудит',
+};

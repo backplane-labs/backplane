@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@backplane-labs/backplane-ui';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AttributeTable, CorrelationLinks } from './attributes.js';
 import { useObsText } from './locales.js';
 import { duration, nanoDate, nanos, type SpanNode, spanForest, spanPosition } from './model.js';
@@ -27,7 +28,8 @@ export function TraceList({
   onSelect?: (trace: TraceSummary) => void;
   partial?: boolean;
 }) {
-  const text = useObsText();
+  const text = useObsText(),
+    { language } = useTranslation('backplane.observability').i18n;
   return (
     <DataTable
       label={label}
@@ -42,7 +44,9 @@ export function TraceList({
           id: 'time',
           label: text('time'),
           value: (trace) => nanos(trace.startUnixNano),
-          render: (trace) => <span title={trace.startUnixNano}>{nanoDate(trace.startUnixNano, timeZone)}</span>,
+          render: (trace) => (
+            <span title={trace.startUnixNano}>{nanoDate(trace.startUnixNano, timeZone, language)}</span>
+          ),
           width: 360,
         },
         {

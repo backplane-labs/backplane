@@ -2,11 +2,13 @@ import { createGrafanaTheme } from '@backplane-labs/backplane-theme';
 import { dateTime, rangeUtil, type TimeRange } from '@grafana/data';
 import { ThemeContext, TimeRangePicker, WeekStartPicker } from '@grafana/ui';
 import { useId, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { grafanaTexts } from './grafana-texts.js';
 import type { TimeRangeControlProps } from './time-range.js';
 
 export function GrafanaTimeRange({ value, onChange, mode, label, weekStartPicker }: TimeRangeControlProps) {
-  const { t } = useTranslation('backplane.ui');
+  const { t, i18n } = useTranslation('backplane.ui');
+  const texts = useMemo(() => grafanaTexts(i18n.language), [i18n.language]);
   const weekId = useId();
   const theme = useMemo(() => createGrafanaTheme(mode), [mode]);
   let range: TimeRange;
@@ -32,21 +34,23 @@ export function GrafanaTimeRange({ value, onChange, mode, label, weekStartPicker
   return (
     <ThemeContext.Provider value={theme}>
       <section aria-label={label} className="flex flex-wrap items-center gap-3">
-        <TimeRangePicker
-          value={range}
-          timeZone={value.timeZone}
-          weekStart={value.weekStart}
-          onChange={change}
-          onChangeTimeZone={(timeZone) => onChange({ ...value, timeZone })}
-          onMoveBackward={() => move(-1)}
-          onMoveForward={() => move(1)}
-          onZoom={() => {
-            const span = range.to.valueOf() - range.from.valueOf();
-            const from = dateTime(range.from.valueOf() - span / 2),
-              to = dateTime(range.to.valueOf() + span / 2);
-            change({ from, to, raw: { from, to } });
-          }}
-        />
+        <I18nextProvider i18n={texts}>
+          <TimeRangePicker
+            value={range}
+            timeZone={value.timeZone}
+            weekStart={value.weekStart}
+            onChange={change}
+            onChangeTimeZone={(timeZone) => onChange({ ...value, timeZone })}
+            onMoveBackward={() => move(-1)}
+            onMoveForward={() => move(1)}
+            onZoom={() => {
+              const span = range.to.valueOf() - range.from.valueOf();
+              const from = dateTime(range.from.valueOf() - span / 2),
+                to = dateTime(range.to.valueOf() + span / 2);
+              change({ from, to, raw: { from, to } });
+            }}
+          />
+        </I18nextProvider>
         {weekStartPicker && (
           <>
             <label htmlFor={weekId}>{t('weekStart')}</label>

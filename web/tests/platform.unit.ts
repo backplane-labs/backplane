@@ -227,8 +227,8 @@ describe('errors', () => {
       [ErrorField.SERVICE, ['api']],
     ]);
     expect(retentionText(undefined)).toBeUndefined();
-    expect(retentionText(create(DurationSchema, { seconds: 7_776_000n }))).toBe('90 d');
-    expect(retentionText(create(DurationSchema, { seconds: 7200n }))).toBe('2 h');
+    expect(retentionText(create(DurationSchema, { seconds: 7_776_000n }))).toBe('90 days');
+    expect(retentionText(create(DurationSchema, { seconds: 7200n }))).toBe('2 hours');
     const detail = create(GetErrorResponseSchema, {
       occurrence: {
         ref: 'r1',

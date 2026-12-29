@@ -51,11 +51,12 @@ import {
   nanosNow,
   type QueryBuilder,
   ranges,
+  rangeText,
   signalIds,
   stepFor,
 } from './explore-query.js';
 import { TraceLookup, TraceResults } from './explore-traces.js';
-import { usePlatformText } from './locales.js';
+import { usePlatformLanguage, usePlatformText } from './locales.js';
 import { usePlatformAction, usePlatformQuery } from './runtime.js';
 
 export type { ExploreRange, ExploreSignal } from './explore-query.js';
@@ -102,7 +103,8 @@ export function ExplorePanel({
   defaultSignal?: ExploreSignal;
 }) {
   const client = useClient(ObsServiceClient),
-    text = usePlatformText();
+    text = usePlatformText(),
+    locale = usePlatformLanguage();
   const [local, setLocal] = useState<ExploreState>(controlled ?? { ...defaultState, signal: defaultSignal });
   const state = controlled ?? local;
   const update = useCallback(
@@ -362,7 +364,9 @@ export function ExplorePanel({
               onValueChange={(value) => {
                 if (isRange(value)) update({ range: value });
               }}
-              options={Object.keys(ranges).map((range) => ({ value: range, label: text('lastRange', { range }) }))}
+              options={Object.keys(ranges)
+                .filter(isRange)
+                .map((range) => ({ value: range, label: text('lastRange', { range: rangeText(range, locale) }) }))}
             />
             <Button size="sm" disabled={!language || action.pending || action.disabled} onClick={() => run()}>
               <Play />
