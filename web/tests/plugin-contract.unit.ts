@@ -1,6 +1,11 @@
 import { createInstance } from 'i18next';
 import { expect, test } from 'vitest';
-import { assertRelativePath, definePlugin, installPluginTranslations } from '../packages/plugin-sdk/src/index';
+import {
+  assertRelativePath,
+  definePlugin,
+  installPluginTranslations,
+  modulePath,
+} from '../packages/plugin-sdk/src/index';
 
 test.each(['/admin', '../other', 'nested/../../other', '%2Fadmin', '%2e%2e/escape', 'foo\\bar', 'foo?x=1', 'foo#bar'])(
   'rejects route escape %s',
@@ -8,6 +13,13 @@ test.each(['/admin', '../other', 'nested/../../other', '%2Fadmin', '%2e%2e/escap
     expect(() => assertRelativePath(path)).toThrow();
   },
 );
+test('keeps a query and a fragment of a module path', () => {
+  expect(modulePath('/s/hello/', 'users?next=/a/../b#top')).toBe('/s/hello/users?next=/a/../b#top');
+  expect(modulePath('/s/hello', '?tab=all')).toBe('/s/hello/?tab=all');
+});
+test.each(['../other?x=1', '/admin#x', '%2e%2e/escape?x'])('rejects route escape %s before a query', (path) => {
+  expect(() => modulePath('/s/hello', path)).toThrow('relative');
+});
 test('allows module-owned nested routes and rejects duplicate navigation targets', () => {
   const valid = {
     service: 'hello',

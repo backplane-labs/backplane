@@ -93,7 +93,9 @@ for (const theme of ['dark', 'light']) {
       }
       if (story === 'states') {
         await expect(page.getByLabel('Read-only token')).toHaveValue('***');
-        await page.getByRole('combobox', { name: 'Empty choices', exact: true }).click();
+        const choices = page.getByRole('combobox', { name: 'Empty choices', exact: true });
+        await expect(choices).toHaveCSS('justify-content', 'flex-start');
+        await choices.click();
         await expect(page.getByText('No matching options')).toBeVisible();
         await page.keyboard.press('Escape');
       }

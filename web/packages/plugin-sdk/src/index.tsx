@@ -95,12 +95,17 @@ export function PluginRoutes({ definition }: { definition: PluginDefinition }) {
   if (context.service !== definition.service) throw new Error('Module does not match its host route');
   return useRoutes(definition.routes);
 }
+/** The host path of a module-relative one; a query and a fragment are the module's own. */
+export function modulePath(basePath: string, path: string): string {
+  assertRelativePath(path.split(/[?#]/, 1)[0] ?? '');
+  return `${basePath.replace(/\/$/, '')}/${path}`;
+}
+/** Navigates inside the module: a relative path, with a query and a fragment if needed. */
 export function usePluginNavigate() {
   const navigate = useNavigate();
   const { basePath } = usePluginContext();
   return (path: string) => {
-    assertRelativePath(path);
-    void navigate(`${basePath.replace(/\/$/, '')}/${path}`);
+    void navigate(modulePath(basePath, path));
   };
 }
 

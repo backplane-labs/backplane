@@ -1,6 +1,7 @@
 /* Console shell. Page content is built from kit compositions; this file only
    lays out the chrome (header, navigation, content frame) and a few row/card
-   idioms the kit leaves to the app. */
+   idioms the kit leaves to the app. No resets of bare elements here: they are
+   unlayered, so they would win over the utilities of every module page. */
 .console-shell {
   height: 100dvh;
   display: flex;
@@ -10,22 +11,9 @@
   font: 13px / 20px var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
-.console-shell a {
-  text-decoration: none;
-  color: inherit;
-}
-.console-shell a[data-slot="button"][data-variant="default"] {
-  color: var(--primary-foreground);
-}
 .console-shell :is(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
-}
-.console-shell h1,
-.console-shell h2,
-.console-shell h3,
-.console-shell p {
-  margin: 0;
 }
 
 /* Header */

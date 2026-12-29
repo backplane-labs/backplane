@@ -61,7 +61,7 @@ export const definition = definePlugin({
 });
 ```
 
-`navigation`, pages and imports are provided by the template. Use `usePluginNavigate()` for module-relative navigation. Do not hard-code the console prefix or `/s/hello` into page code. Platform service administration lives separately under `/services/:service/*`.
+`navigation`, pages and imports are provided by the template. Use `usePluginNavigate()` for module-relative navigation; the path may carry a query and a fragment (`users?tab=all#top`). Do not hard-code the console prefix or `/s/hello` into page code. Platform service administration lives separately under `/services/:service/*`.
 
 ## Use APIs and report errors
 

@@ -78,15 +78,18 @@ export function Combobox({
         <Button
           type="button"
           variant="outline"
+          className="justify-start"
           disabled={disabled}
           role="combobox"
           aria-expanded={open}
           aria-controls={id}
           aria-label={label}
         >
-          {values.length
-            ? values.map((value) => labels.current.get(value) ?? value).join(', ')
-            : (placeholder ?? t('choose'))}
+          <span className="truncate">
+            {values.length
+              ? values.map((value) => labels.current.get(value) ?? value).join(', ')
+              : (placeholder ?? t('choose'))}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="p-0" align="start">
