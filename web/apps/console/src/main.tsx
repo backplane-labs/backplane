@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider, initReactI18next, useTranslation } from 'react-i18next';
 import { BrowserRouter } from 'react-router-dom';
-import '@backplane-labs/backplane-ui/style.css';
+import './console/tailwind.css';
 import '@backplane-labs/backplane-theme/style.css';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';

@@ -18,7 +18,6 @@ import { ServicePage } from './service/ServicePage';
 import { ServicesPage } from './services/ServicesPage';
 import { Header } from './shell/Header';
 import { NotFound } from './shell/NotFound';
-import './tailwind.css';
 import './console.css';
 
 const Development = lazy(() => import('../dev').then((module) => ({ default: module.Development })));

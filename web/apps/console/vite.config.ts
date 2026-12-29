@@ -1,11 +1,26 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { platformHostBuild } from '@backplane-labs/backplane-plugin-build/federation';
 import tailwind from '@tailwindcss/vite';
 import { consoleDevServer } from './dev-proxy';
+
+// Of two sheets with one utility the later wins over the variants of the
+// first (a checked radio looked unchecked): the page has one utilities build.
+const oneUtilitiesSheet: Plugin = {
+  name: 'one-utilities-sheet',
+  enforce: 'post',
+  generateBundle(_options, bundle) {
+    const sheets = Object.values(bundle).filter(
+      (file) => file.type === 'asset' && file.fileName.endsWith('.css') && /\.border-input[,{]/.test(String(file.source)),
+    );
+    if (sheets.length !== 1)
+      this.error(`expected one stylesheet with the kit's utilities, got: ${sheets.map((file) => file.fileName).join(', ')}`);
+  },
+};
+
 export default defineConfig(({ command }) => {
   const base = process.env.BACKPLANE_CONSOLE_BASE ?? '/backplane/';
   const config = platformHostBuild({ base });
-  config.plugins!.push(tailwind());
+  config.plugins!.push(tailwind(), oneUtilitiesSheet);
   if (command === 'serve') {
     config.server = consoleDevServer(base, process.env.BACKPLANE_DEV_TARGET);
     // These workspace-kit chunks are lazy and invisible to the initial scan.
