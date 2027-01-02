@@ -2,8 +2,8 @@
 // up: before it started they get Unavailable, and stopping waits for the
 // calls in flight before the tree (and its dependencies) stops. When the
 // stop budget runs out first, the contexts of the calls still running are
-// cancelled, so a long stream ends instead of outliving the tree. Health is
-// never gated.
+// cancelled and the stop waits for them to leave, so a long stream cleans up
+// while the tree is there instead of outliving it. Health is never gated.
 package gate
 
 import (
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -18,6 +19,10 @@ import (
 )
 
 const healthPrefix = "/grpc.health.v1.Health/"
+
+// leaveGrace bounds the wait for cancelled calls to leave: one that ignores
+// its context must not hold the stop.
+const leaveGrace = time.Second
 
 // Gate tracks admitted calls.
 type Gate struct {
@@ -41,8 +46,8 @@ func (g *Gate) Open() {
 }
 
 // Close stops admitting and waits for admitted calls within ctx. When ctx
-// ends first, it cancels the contexts of the calls still running and
-// reports them.
+// ends first, it cancels the contexts of the calls still running, waits up
+// to leaveGrace for them to leave and reports them.
 func (g *Gate) Close(ctx context.Context) error {
 	g.mu.Lock()
 	g.open = false
@@ -75,6 +80,11 @@ func (g *Gate) Close(ctx context.Context) error {
 		c.cancel()
 	}
 	g.mu.Unlock()
+
+	select {
+	case <-idle:
+	case <-time.After(leaveGrace):
+	}
 
 	return fmt.Errorf("gate: %d internal calls cancelled: %w", n, ctx.Err())
 }

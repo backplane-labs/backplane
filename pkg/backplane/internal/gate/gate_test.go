@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,8 @@ const (
 type blocker struct {
 	entered chan struct{}
 	release chan struct{}
+	cleanup time.Duration // how long a cancelled call takes to leave
+	cleaned atomic.Bool
 }
 
 // wait blocks until release or until the call's context ends.
@@ -40,8 +43,15 @@ func (b *blocker) wait(ctx context.Context) error {
 	case <-b.release:
 		return nil
 	case <-ctx.Done():
-		return status.FromContextError(ctx.Err()).Err()
 	}
+
+	select {
+	case <-b.release:
+	case <-time.After(b.cleanup):
+		b.cleaned.Store(true)
+	}
+
+	return status.FromContextError(ctx.Err()).Err()
 }
 
 func desc() *grpc.ServiceDesc {
@@ -241,6 +251,59 @@ func TestCloseTimesOutCancelsInFlight(t *testing.T) {
 				t.Fatal("in-flight call not cancelled")
 			}
 		})
+	}
+}
+
+// A cancelled call leaves before Close returns: its cleanup still needs the
+// dependencies that stop next.
+func TestCloseWaitsForCancelledCallsToLeave(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.svc.cleanup = settle
+	f.gate.Open()
+
+	go func() { _ = f.stream(t.Context()) }()
+
+	<-f.svc.entered
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if err := f.gate.Close(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("close: %v", err)
+	}
+
+	if !f.svc.cleaned.Load() {
+		t.Fatal("close returned before the cancelled call cleaned up")
+	}
+}
+
+// A call that ignores its cancelled context does not hold the stop.
+func TestCloseLeavesACallThatIgnoresItsContext(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.svc.cleanup = time.Minute
+	f.gate.Open()
+
+	go func() { _ = f.stream(t.Context()) }()
+
+	<-f.svc.entered
+
+	t.Cleanup(func() { close(f.svc.release) })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	begin := time.Now()
+
+	if err := f.gate.Close(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("close: %v", err)
+	}
+
+	if took := time.Since(begin); took > 5*time.Second {
+		t.Fatalf("a stuck call held the stop for %v", took)
 	}
 }
 
